@@ -90,7 +90,7 @@ class ServoSession:
         self.uno_generation = 0
         self.resetting = False
         self.device_errors = {}
-        self.tsf_container = f"keystone-tsf-{os.getpid()}"
+        self.tsf_container = f"twift-tsf-{os.getpid()}"
         self.tsf_process = None
         self.tsf_frames = [deque(maxlen=128), deque(maxlen=128)]
         self.tsf_history = [deque(maxlen=FORCE_HISTORY_SIZE), deque(maxlen=FORCE_HISTORY_SIZE)]
@@ -150,19 +150,19 @@ class ServoSession:
             sdk = toolchain / "robotiq-sdk/tsf/sensor_quickstart"
             deps = toolchain / "tsf-python"
             if not (sdk / "protocol.py").is_file() or not (deps / "serial").is_dir():
-                raise RuntimeError("Keystone is missing the Robotiq SDK or pyserial.")
+                raise RuntimeError("TWIFT is missing the Robotiq SDK or pyserial.")
             device = link.resolve(strict=True)
             self.tsf_process = subprocess.Popen([
                 "docker", "run", "--rm", "--name", self.tsf_container,
                 "--pull=never", "--network", "none", "--read-only",
                 "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
                 "--user", f"{os.getuid()}:{os.getgid()}", "--group-add", str(device.stat().st_gid),
-                "--device", f"{device}:/dev/keystone-tsf", "-e", "PYTHONPATH=/deps:/sdk",
+                "--device", f"{device}:/dev/twift-tsf", "-e", "PYTHONPATH=/deps:/sdk",
                 "-e", "PYTHONDONTWRITEBYTECODE=1",
                 "--mount", f"type=bind,src={sdk},dst=/sdk,readonly",
                 "--mount", f"type=bind,src={deps},dst=/deps,readonly",
                 "--mount", f"type=bind,src={FIRMWARE / 'tsf_stream.py'},dst=/stream.py,readonly",
-                "--entrypoint", "/usr/local/bin/python3", "baewooyeol/gello:latest", "-u", "/stream.py", "/dev/keystone-tsf",
+                "--entrypoint", "/usr/local/bin/python3", "baewooyeol/gello:latest", "-u", "/stream.py", "/dev/twift-tsf",
             ], stdout=subprocess.PIPE, text=True)
         except (OSError, RuntimeError) as error:
             with self.changed:
@@ -203,14 +203,14 @@ class ServoSession:
             self.mujoco_active = None
         try:
             if self.mujoco_control is None:
-                self.mujoco_control = TemporaryDirectory(prefix="keystone-mujoco-")
+                self.mujoco_control = TemporaryDirectory(prefix="twift-mujoco-")
             self.request_mujoco(self.mode == "mujoco")
             command = [str(PROJECT / "run.sh"), "--force-stream"]
             if self.demo:
                 command.append("--demo")
             process = subprocess.Popen(
                 command, cwd=PROJECT,
-                env={**os.environ, "KEYSTONE_MUJOCO_CONTROL_DIR": self.mujoco_control.name},
+                env={**os.environ, "TWIFT_MUJOCO_CONTROL_DIR": self.mujoco_control.name},
                 stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
             )
         except OSError as error:
@@ -655,7 +655,7 @@ class ServoSession:
             if not self.demo:
                 # Create files before enabling any outputs. Streaming is asynchronous.
                 self.trial = TrialLog(
-                    mode=self.mode, task=os.environ.get("KEYSTONE_MUJOCO_TASK", "cups") if simulated else "pads",
+                    mode=self.mode, task=os.environ.get("TWIFT_MUJOCO_TASK", "cups") if simulated else "pads",
                     divisor=wearable_scale, baselines=zeros, contacts=self.contact_pulses, channels=routes,
                     adc_scale=WEARABLE_FORCE_PER_COUNT, calibrated=bool(self.contact_baselines and all(self.contact_pulses)),
                     tsf_zero=None if simulated else self.tsf_zero, tsf_noise=None if simulated else self.tsf_noise,
@@ -972,7 +972,7 @@ class ServoSession:
 
 
 def make_handler(session, token, port):
-    page_path = FIRMWARE / "servo_panel.html"
+    page_path = FIRMWARE / "twift_panel.html"
     local = f"127.0.0.1:{port}"
 
     class Handler(BaseHTTPRequestHandler):
@@ -999,7 +999,7 @@ def make_handler(session, token, port):
                 self.json(403, {"error": "Open the control panel using the local address."})
             elif self.path == "/":
                 page = (
-                    page_path.read_text(encoding="utf-8").replace("__KEYSTONE_TOKEN__", token)
+                    page_path.read_text(encoding="utf-8").replace("__TWIFT_TOKEN__", token)
                     .replace("__WEARABLE_FORCE_PER_COUNT__", str(WEARABLE_FORCE_PER_COUNT))
                     .replace("__TARGET_LIMITS__", json.dumps([round(n * WEARABLE_FORCE_PER_COUNT, 2) for n in MOUNTED_PEAKS]))
                 ).encode()
@@ -1023,7 +1023,7 @@ def make_handler(session, token, port):
             if (
                 self.headers.get("Host") != local
                 or self.headers.get("Origin") != f"http://{local}"
-                or self.headers.get("X-Keystone-Control") != token
+                or self.headers.get("X-TWIFT-Control") != token
             ):
                 self.json(403, {"error": "Reload the control panel."})
                 return
@@ -1151,30 +1151,31 @@ def stop_panel(port):
         print(f"No panel is running on port {port}.")
         return 0
     if state is None:
-        print(f"Could not identify a Keystone panel on port {port}. No shutdown request was sent.", file=sys.stderr)
+        print(f"Could not identify a TWIFT panel on port {port}. No shutdown request was sent.", file=sys.stderr)
         return 1
     if state.get("resetting") or state.get("calibrating_contact") or state.get("releasing"):
         print("Wait for reconnection, calibration, or motor release to finish, then try again.", file=sys.stderr)
         return 1
 
-    def request(path, token=None):
-        client = HTTPConnection("127.0.0.1", port, timeout=75 if token else 3)
+    def request(path, session_header=None):
+        client = HTTPConnection("127.0.0.1", port, timeout=75 if session_header else 3)
         try:
-            if token is None:
+            if session_header is None:
                 client.request("GET", path)
             else:
                 client.request("POST", path, body=b"", headers={
-                    "Origin": f"http://127.0.0.1:{port}", "X-Keystone-Control": token,
+                    "Origin": f"http://127.0.0.1:{port}", **session_header,
                 })
             with client.getresponse() as response:
                 body = response.read(65536)
                 if response.status != 200:
                     raise RuntimeError(f"HTTP {response.status}. Check the panel terminal for device and firmware recovery errors.")
-                if token is None:
-                    match = re.search(rb'<meta name="keystone-control" content="([\w-]+)"', body)
+                if session_header is None:
+                    # A panel started before an upgrade still expects its original header.
+                    match = re.search(rb'<meta name="([a-z]{1,24})-control" content="([\w-]+)"', body)
                     if not match:
                         raise RuntimeError("Could not verify the control panel session.")
-                    return match[1].decode("ascii")
+                    return {f"X-{match[1].decode('ascii').upper()}-Control": match[2].decode("ascii")}
                 data = json.loads(body)
                 if not isinstance(data, dict):
                     raise RuntimeError("Invalid response from the control panel.")
@@ -1183,13 +1184,13 @@ def stop_panel(port):
             client.close()
 
     try:
-        token = request("/")
+        session_header = request("/")
         if state["following"]:
-            result = request("/api/tsf/stop", token)
+            result = request("/api/tsf/stop", session_header)
             if result.get("active") is not False or result.get("last") != [205, 205]:
                 raise RuntimeError("Could not confirm that both motors returned to PWM 205.")
         print("Waiting for the panel to shut down and release the devices…", flush=True)
-        if request("/api/stop", token).get("connection") != "closed":
+        if request("/api/stop", session_header).get("connection") != "closed":
             raise RuntimeError("The panel did not confirm shutdown.")
         # The HTTP response precedes server.shutdown(). Wait before a shell restart.
         deadline = time.monotonic() + 5
@@ -1198,7 +1199,7 @@ def stop_panel(port):
                 with socket.create_connection(("127.0.0.1", port), timeout=0.5):
                     pass
             except ConnectionRefusedError:
-                print(f"Keystone panel closed. Port {port} is free.")
+                print(f"TWIFT panel closed. Port {port} is free.")
                 return 0
             time.sleep(0.1)
         raise RuntimeError(f"Could not confirm that port {port} is free.")
@@ -1229,7 +1230,7 @@ def main():
             return 1
         mode = "MuJoCo" if state["mode"] == "mujoco" else "TSF-85"
         kind = "demo" if state["demo"] else "hardware"
-        print(f"The Keystone {kind} panel is already running ({mode}).")
+        print(f"The TWIFT {kind} panel is already running ({mode}).")
         print(f"http://127.0.0.1:{args.port}/")
         if state["demo"] != args.demo:
             print("Select Exit in the existing panel, then run the command again to switch modes.", file=sys.stderr)
@@ -1248,7 +1249,7 @@ def main():
 
         signal.signal(signal.SIGTERM, stop)
         signal.signal(signal.SIGINT, stop)
-        print(f"Keystone: http://127.0.0.1:{server.server_port}/", flush=True)
+        print(f"TWIFT: http://127.0.0.1:{server.server_port}/", flush=True)
         try:
             session.connect_mujoco()
             if session.mode == "tsf" and not session.demo:

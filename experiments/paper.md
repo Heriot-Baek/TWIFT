@@ -1,14 +1,16 @@
-[← Keystone](../README.md) · [Experiment protocol](README.md) · [Results](results/)
+[← TWIFT](../README.md) · [Experiment protocol](README.md) · [Results](results/)
 
-# Tracking real and simulated gripper forces with a two-finger wearable
+# TWIFT
 
-**2026 Keystone Design · ChungAng University**
+**A Tendon-Driven Wearable Interface for Fingertip Pressure Feedback in Robot Teleoperation**
+
+ChungAng University · 2026
 
 Engineering report · Preliminary results from 17 December 2026
 
 ## Abstract
 
-Keystone maps forces from two gripper pads to a cable-driven wearable on a mannequin's thumb and forefinger. The operator selects either a Robotiq TSF-85 or simulated gripper contacts in MuJoCo. An Arduino Uno reads two force-sensitive resistors (FSRs) and updates each servo every 20 ms.
+TWIFT maps forces from two gripper pads to a cable-driven wearable on a mannequin's thumb and forefinger. The operator selects either a Robotiq TSF-85 or simulated gripper contacts in MuJoCo. An Arduino Uno reads two force-sensitive resistors (FSRs) and updates each servo every 20 ms.
 
 Four of six initial device recordings passed the technical checks. In one accepted cup trial, the simulator registered a successful lift 9.522 s after the first Uno sample. Separate engineering tests examined host timing, controller behavior in a spring model and grasp conditions in simulation. The planned 20-trial study remains open.
 

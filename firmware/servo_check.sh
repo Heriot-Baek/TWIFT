@@ -26,7 +26,7 @@ docker_options=(
     --pull=never --rm --network none --read-only
     --cap-drop ALL --security-opt no-new-privileges
     --user "$(id -u):$(id -g)" --group-add "$(stat -c '%g' "$device")"
-    --device "$device:/dev/keystone-uno"
+    --device "$device:/dev/twift-uno"
 )
 
 flash_before=flash-before.bin:r
@@ -44,7 +44,7 @@ avr() {
         --mount "$backup_binding" \
         "${flash_mount[@]}" \
         --entrypoint /avrdude/bin/avrdude "$image" \
-        -C /avrdude/etc/avrdude.conf -p atmega328p -c arduino -P /dev/keystone-uno -b 115200 "$@"
+        -C /avrdude/etc/avrdude.conf -p atmega328p -c arduino -P /dev/twift-uno -b 115200 "$@"
 }
 
 restore() {
@@ -100,4 +100,4 @@ avr -D -U flash:w:/bench.hex:i >&2
 flash_mount=()
 docker run -i "${docker_options[@]}" \
     --mount "type=bind,src=$firmware/servo_check.py,dst=/opt/servo_check.py,readonly" \
-    --entrypoint /usr/local/bin/python3 "$image" -u /opt/servo_check.py --port /dev/keystone-uno --panel
+    --entrypoint /usr/local/bin/python3 "$image" -u /opt/servo_check.py --port /dev/twift-uno --panel

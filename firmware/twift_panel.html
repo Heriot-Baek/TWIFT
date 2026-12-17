@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="keystone-control" content="__KEYSTONE_TOKEN__">
-  <title>Keystone · Wearable Control</title>
+  <meta name="twift-control" content="__TWIFT_TOKEN__">
+  <title>TWIFT · Wearable Control</title>
   <style>
     :root {
       color-scheme: light;
@@ -105,7 +105,7 @@
 <body>
 <main>
   <header>
-    <p class="project">2026 Keystone Design (ChungAng University)</p>
+    <p class="project">TWIFT · ChungAng University · 2026</p>
     <h1>Wearable Control</h1>
   </header>
   <section class="controls" aria-label="Wearable controls">
@@ -165,7 +165,7 @@
   </footer>
 </main>
 <script>
-  const token = document.querySelector('meta[name="keystone-control"]').content;
+  const token = document.querySelector('meta[name="twift-control"]').content;
   const positions = [...document.querySelectorAll('button[data-channel]')];
   const stop = document.querySelector('#stop');
   const message = document.querySelector('#message');
@@ -229,10 +229,20 @@
   let zeroingPressure = false;
   let pressureZeroMessage = '';
   let followCommandVersion = 0;
+  const scaleKey = 'twift-wearable-scale';
   let wearableScale = 1;
   try {
-    const saved = Number(localStorage.getItem('keystone-wearable-scale'));
-    if (validWearableScale(saved)) wearableScale = saved;
+    let key = scaleKey;
+    if (localStorage.getItem(key) === null) {
+      // Carry over a single prior panel setting from this origin on upgrade.
+      const previous = Object.keys(localStorage).filter(name => name.endsWith('-wearable-scale'));
+      if (previous.length === 1) key = previous[0];
+    }
+    const saved = Number(localStorage.getItem(key));
+    if (validWearableScale(saved)) {
+      wearableScale = saved;
+      if (key !== scaleKey) localStorage.setItem(scaleKey, String(saved));
+    }
   } catch {
     // The current tab can still adjust the scale when browser storage is unavailable.
   }
@@ -250,7 +260,7 @@
   async function postCommand(path, options = {}) {
     const {headers, ...request} = options;
     const response = await fetch(path, {
-      ...request, method: 'POST', headers: {...headers, 'X-Keystone-Control': token}
+      ...request, method: 'POST', headers: {...headers, 'X-TWIFT-Control': token}
     });
     const result = await response.json();
     if (response.status === 403 && result.error === 'Reload the control panel.') {
@@ -699,7 +709,7 @@
     }
     wearableScale = scale;
     try {
-      localStorage.setItem('keystone-wearable-scale', String(scale));
+      localStorage.setItem(scaleKey, String(scale));
     } catch {
       // The scale is still applied in the current tab.
     }

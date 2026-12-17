@@ -1,4 +1,4 @@
-[← Keystone](../README.md) · [Wearable setup](../firmware/README.md) · [Experiment protocol](../experiments/README.md)
+[← TWIFT](../README.md) · [Wearable setup](../firmware/README.md) · [Experiment protocol](../experiments/README.md)
 
 # A cup and a tower
 
@@ -40,7 +40,7 @@ In the panel, select **MuJoCo** for simulated contact forces. **Start Control** 
 Grip the protruding green block and pull it lengthwise out of the twelve-layer tower. Hold it clear with both gripper pads for **0.5 s** while the other blocks stay within 3.5 cm of their starting positions. The tower was placed using an offset of +15 cm in world X and −15 cm in world Z from the recorded tool center point.
 
 **With GELLO** &nbsp; `./run.sh --task jenga`<br>
-**With the wearable** &nbsp; `KEYSTONE_MUJOCO_TASK=jenga python3 -u firmware/servo_panel.py`
+**With the wearable** &nbsp; `TWIFT_MUJOCO_TASK=jenga python3 -u firmware/servo_panel.py`
 
 ## Controls
 

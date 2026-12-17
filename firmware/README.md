@@ -1,15 +1,14 @@
 # Wearable firmware and bench setup
 
-[Project overview](../README.md) · [Experiment protocol](../experiments/README.md) · [Original design notes](../docs/KEYSTONE_HANDOFF.md)
+[Project overview](../README.md) · [Experiment protocol](../experiments/README.md) · [Original design notes](../docs/TWIFT_HANDOFF.md)
 
 The wearable uses an **Arduino Uno R3** and a **PCA9685** servo driver. The Uno measures force at each fingertip and adjusts the two servos independently. The host supplies targets from either the physical TSF-85 pads or the simulated gripper. Use the [setup instructions](#set-up-a-new-computer) before running the panel on a new computer.
 
 ## Run a trial
 
-From a terminal on the Linux desktop, start the panel and open [Wearable Control](http://127.0.0.1:8765/).
+From the project root on the Linux desktop, start the panel and open [Wearable Control](http://127.0.0.1:8765/).
 
 ```bash
-cd ~/Keystone
 python3 -u firmware/servo_panel.py
 ```
 
@@ -82,7 +81,6 @@ The lab machine uses Linux, a local X11 session with `xauth`, Docker, Python 3.1
 On a fresh clone, place the Arduino CLI executable at `.toolchain/bin/arduino-cli`. From the project root, install the pinned core, Robotiq SDK and pyserial. Skip the installation on an already configured lab machine.
 
 ```bash
-cd ~/Keystone
 export ARDUINO_DIRECTORIES_DATA="$PWD/.toolchain/data"
 export ARDUINO_DIRECTORIES_DOWNLOADS="$PWD/.toolchain/downloads"
 export ARDUINO_DIRECTORIES_USER="$PWD/.toolchain/user"
@@ -104,7 +102,6 @@ Check `/dev/serial/by-id/` on the new host. Match the Uno path in [servo_check.s
 The benchmark compiles the current controller and [historical baseline](tests/legacy.h) with a C++17 compiler. It uses a simulated load. See the [experiment dependencies](../experiments/README.md) for plotting and analysis.
 
 ```bash
-cd ~/Keystone
 ./firmware/build.sh uno-servo
 python3 -B -m unittest discover -s firmware/tests
 python3 -B experiments/benchmark.py

@@ -21,10 +21,10 @@ for arg in "$@"; do
 done
 
 docker_args=(--pull=never --rm --network none --name gello-jenga)
-control_dir=${KEYSTONE_MUJOCO_CONTROL_DIR:-}
+control_dir=${TWIFT_MUJOCO_CONTROL_DIR:-}
 if [[ -n "$control_dir" ]]; then
-    docker_args+=(--mount "type=bind,source=$control_dir,target=/run/keystone,readonly")
-    set -- "$@" --mode-file /run/keystone/mode
+    docker_args+=(--mount "type=bind,source=$control_dir,target=/run/twift,readonly")
+    set -- "$@" --mode-file /run/twift/mode
 fi
 if [[ "$demo" == false ]]; then
     port=/dev/serial/by-id/usb-ROBOTIS_OpenRB-150_D5C0B6CC50304A46462E3120FF0D1335-if00
@@ -65,7 +65,7 @@ if [[ "$force_stream" == false ]]; then
 fi
 
 # The panel owns this process and uses SIGTERM to close the simulator.
-docker run "${docker_args[@]}" "$image" --task "${KEYSTONE_MUJOCO_TASK:-cups}" "$@" &
+docker run "${docker_args[@]}" "$image" --task "${TWIFT_MUJOCO_TASK:-cups}" "$@" &
 docker_pid=$!
 trap 'kill -TERM "$docker_pid" 2>/dev/null || true' INT TERM
 status=0

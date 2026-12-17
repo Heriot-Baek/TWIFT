@@ -69,9 +69,18 @@ class ShutdownTest(unittest.TestCase):
             status = servo_panel.main()
             server.assert_not_called()
             lookup.assert_called_once_with(9123, stopping=True)
+        self.posts = [call.kwargs["headers"] for call in client.request.call_args_list if call.args[0] == "POST"]
         return status, [call.args[1] for call in client.request.call_args_list]
 
-    page = b'<meta name="keystone-control" content="test_session-abc">'
+    page = b'<meta name="twift-control" content="test_session-abc">'
+
+    def test_shutdown_uses_the_running_panels_header(self):
+        for name in ("twift", "previous"):
+            page = self.page.replace(b"twift", name.encode())
+            self.assertEqual(self.stop({"following": False}, page, {"connection": "closed"})[0], 0)
+            self.assertEqual(self.posts, [{
+                "Origin": "http://127.0.0.1:9123", f"X-{name.upper()}-Control": "test_session-abc",
+            }])
 
     def test_finish_trial_then_exit(self):
         result = self.stop({"following": True}, self.page, {"active": False, "last": [205, 205]},

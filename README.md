@@ -1,7 +1,7 @@
 <p align="center">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/cover-dark.png">
-  <img alt="Keystone — Two-finger force feedback. A simulated Robotiq gripper lifts a paper cup." src="docs/assets/cover-light.png" width="100%">
+  <img alt="TWIFT — A Tendon-Driven Wearable Interface for Fingertip Pressure Feedback in Robot Teleoperation. A simulated Robotiq gripper lifts a paper cup." src="docs/assets/cover-light.png" width="100%">
 </picture>
 </p>
 
@@ -14,7 +14,7 @@
 
 **How gently can a robot lift a paper cup?** Too little grip and it slips. Too much and it buckles.
 
-Keystone translates a robot’s grip into pressure on two fingertips. Guide a virtual UR5e with GELLO, then choose where the force comes from. MuJoCo calculates contact as the gripper closes. A physical TSF-85 lets you press the pads yourself.
+TWIFT translates a robot’s grip into pressure on two fingertips. Guide a virtual UR5e with GELLO, then choose where the force comes from. MuJoCo calculates contact as the gripper closes. A physical TSF-85 lets you press the pads yourself.
 
 On a mannequin hand, two servos tension separate cables for the thumb and forefinger. Every **20 ms**, the controller reads both fingertip sensors and adjusts the pull.
 
@@ -33,15 +33,15 @@ In [this trial](experiments/raw/20261217_225106_179970_mujoco/samples.csv), the 
 
 Of [six preliminary recordings](experiments/results/attempts.csv), four passed the signal checks. Two had [out-of-range readings](experiments/diagnostics/session_qc.png). The [20-trial study](experiments/README.md#collect-a-trial-series) is still ahead.
 
-## Try Keystone
+## Try TWIFT
 
 ### Explore the recordings
 
 With Python 3.10 or later, NumPy and Matplotlib, you can rebuild the [tables](experiments/results/) and [plots](experiments/figures/) without a robot or wearable.
 
 ```bash
-git clone https://github.com/Heriot-Baek/Keystone.git
-cd Keystone
+git clone https://github.com/Heriot-Baek/TWIFT.git
+cd TWIFT
 python3 -B experiments/analyze.py
 ```
 
@@ -61,9 +61,9 @@ Choose **Exit** when finished, or run the command below from a second terminal. 
 python3 firmware/servo_panel.py --stop
 ```
 
-[Simulation without hardware](docs/simulation.md#preview-the-scene) · [Restart the panel](firmware/README.md#shut-down-and-recover-the-uno) · [Original design notes](docs/KEYSTONE_HANDOFF.md)
+[Simulation without hardware](docs/simulation.md#preview-the-scene) · [Restart the panel](firmware/README.md#shut-down-and-recover-the-uno) · [Original design notes](docs/TWIFT_HANDOFF.md)
 
 ---
 
-**Keystone Design** &nbsp; · &nbsp; ChungAng University &nbsp; · &nbsp; 2026<br>
+**TWIFT** &nbsp; · &nbsp; ChungAng University &nbsp; · &nbsp; 2026<br>
 [Cover render and model credits](docs/simulation.md#model-credits)
