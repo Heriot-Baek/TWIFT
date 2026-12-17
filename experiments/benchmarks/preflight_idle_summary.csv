@@ -1,0 +1,3 @@
+dataset,captured_local,mode,divisor,channel,n,duration_ms,median_dt_ms,p95_dt_ms,max_dt_ms,baseline_adc,mean_adc,sd_adc,min_adc,max_adc
+pre_cleanup_idle_uno,2026-12-17T21:21:37.931294+09:00,mujoco,3,0,640,12780,20,20.0,20,10,10.0734375,0.26105731057628095,10,11
+pre_cleanup_idle_uno,2026-12-17T21:21:37.932031+09:00,mujoco,3,1,640,12780,20,20.0,20,11,11.0171875,0.24001479316693614,10,14

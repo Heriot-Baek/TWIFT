@@ -1,0 +1,10 @@
+dataset,mujoco_version,profile,closure_fraction,samples,period_s,task_outcome,terminal_s,release_start_s,peak_left_N,peak_right_N,peak_lift_m,peak_wall_inward_m,final_left_N,final_right_N
+scripted_mujoco_cup_pilot,3.6.0,standard,0.2,810,0.01,running,,7.4,0.0,0.0,0.0,0.0,0.0,0.0
+scripted_mujoco_cup_pilot,3.6.0,standard,0.25,810,0.01,lifted,5.31,7.4,0.121508523,0.140162737,0.1069605,0.000117913,0.0,0.0
+scripted_mujoco_cup_pilot,3.6.0,standard,0.275,810,0.01,lifted,5.29,7.4,0.772221733,0.772546959,0.110012083,0.000707935,0.0,0.0
+scripted_mujoco_cup_pilot,3.6.0,standard,0.3,810,0.01,lifted,5.28,7.4,1.906743496,1.906695609,0.110686598,0.001694902,0.0,0.0
+scripted_mujoco_cup_pilot,3.6.0,standard,0.325,810,0.01,lifted,5.28,7.4,3.262132696,3.261616527,0.111336047,0.002702246,0.0,0.0
+scripted_mujoco_cup_pilot,3.6.0,standard,0.35,810,0.01,lifted,5.28,7.4,5.635390257,5.664522347,0.111449102,0.003636278,0.0,0.0
+scripted_mujoco_cup_pilot,3.6.0,standard,0.375,423,0.01,crushed,3.53,3.53,8.977236178,8.971928459,0.000288241,0.007283865,0.0,0.0
+scripted_mujoco_cup_pilot,3.6.0,standard,0.4,413,0.01,crushed,3.43,3.43,13.065093765,13.054052699,0.00022343,0.008893842,0.0,0.0
+scripted_mujoco_cup_pilot,3.6.0,early_release,0.3,810,0.01,running,,4.9,1.906743496,1.906695609,0.100943095,0.001694902,0.0,0.0

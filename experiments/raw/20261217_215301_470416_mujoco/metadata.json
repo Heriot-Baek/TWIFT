@@ -1,0 +1,43 @@
+{
+  "schema": 1,
+  "trial_id": "20261217_215301_470416_mujoco",
+  "started_at": "2026-12-17T21:53:01.470416+09:00",
+  "demo": false,
+  "mode": "mujoco",
+  "task": "cups",
+  "divisor": 3,
+  "status": "completed",
+  "dropped_rows": 0,
+  "rows": 5352,
+  "controller_sha256": "c90d7a3133c30b75aa11913a36f9f2d1e681942ecf819a3f2c4d384aa54a495e",
+  "adc_n_per_count": 0.0367749375,
+  "contact_calibrated": true,
+  "baseline_adc": [
+    10,
+    11
+  ],
+  "channels": {
+    "thumb": {
+      "pin": 1,
+      "source": 0,
+      "enabled": true,
+      "units_per_newton": 1.0,
+      "limit_adc": 129
+    },
+    "forefinger": {
+      "pin": 0,
+      "source": 1,
+      "enabled": true,
+      "units_per_newton": 1.0,
+      "limit_adc": 374
+    }
+  },
+  "contact_pwm": [
+    293,
+    233
+  ],
+  "tsf_zero": null,
+  "tsf_noise": null,
+  "ended_at": "2026-12-17T21:54:49.165446+09:00",
+  "reason": ""
+}

@@ -1,0 +1,5 @@
+trial_id,mode,task,divisor,adc_n_per_count,controller_sha256,status,exclusion,samples,duration_ms,outcome,max_cup_height_m
+20261217_214758_362829_mujoco,mujoco,cups,3,0.0367749375,c90d7a3133c30b75aa11913a36f9f2d1e681942ecf819a3f2c4d384aa54a495e,completed,,1772,35423.0,incomplete,0.080454
+20261217_214852_100622_tsf,tsf,pads,3,0.0367749375,c90d7a3133c30b75aa11913a36f9f2d1e681942ecf819a3f2c4d384aa54a495e,completed,,1607,32120.0,not_applicable,
+20261217_215301_470416_mujoco,mujoco,cups,3,0.0367749375,c90d7a3133c30b75aa11913a36f9f2d1e681942ecf819a3f2c4d384aa54a495e,completed,invalid_thumb_adc,,,,
+20261217_215518_338530_tsf,tsf,pads,3,0.0367749375,c90d7a3133c30b75aa11913a36f9f2d1e681942ecf819a3f2c4d384aa54a495e,completed,invalid_thumb_adc,,,,

@@ -1,0 +1,786 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="keystone-control" content="__KEYSTONE_TOKEN__">
+  <title>Keystone · Wearable Control</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #182725;
+      --muted: #536861;
+      --border: #d5dfdb;
+      --green: #165644;
+      --paper: #f4f7f5;
+      --thumb: #c62828;
+      --forefinger: #16803c;
+      font-family: system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; color: var(--ink); background: var(--paper); }
+    main { max-width: 820px; margin: 0 auto; padding: clamp(26px, 7vw, 84px) 20px; }
+    header { border-bottom: 1px solid var(--border); padding-bottom: 23px; margin-bottom: 24px; }
+    .project { margin: 0 0 8px; color: var(--green); font-weight: 750; }
+    h1 { margin: 0; font-size: clamp(1.8rem, 5vw, 2.85rem); letter-spacing: -.05em; }
+    .controls {
+      --control-width: minmax(0, calc((100% - 16px) / 4));
+      display: grid; grid-template-columns: repeat(2, var(--control-width)) minmax(0, 1fr) var(--control-width);
+      gap: 16px;
+    }
+    .source-mode {
+      display: grid; grid-template-rows: repeat(2, minmax(38px, 1fr)); gap: 6px;
+      justify-self: end; width: min(86px, 100%);
+    }
+    .control-actions {
+      grid-column: -2 / -1; display: grid; grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: repeat(3, minmax(38px, 1fr)); gap: 6px;
+    }
+    .icon-button { display: flex; align-items: center; justify-content: center; gap: .3em; }
+    .button-icon { flex-shrink: 0; font-size: 1.15em; line-height: 1; }
+    #follow-control { color: #fff; background: var(--green); border-color: var(--green); }
+    #follow-control.running { background: #b42318; border-color: #b42318; }
+    h2 { margin: 0; font-size: 1.2rem; }
+    output { font-variant-numeric: tabular-nums; color: var(--ink); font-weight: 750; }
+    button {
+      min-height: 62px; padding: 8px 10px; font: inherit; text-align: center;
+      border: 1px solid #becdc7; border-radius: 9px; color: #204139;
+      background: #eef4f0; cursor: pointer;
+    }
+    .control-actions button { min-height: 0; padding: 5px 3px; font-size: clamp(.8rem, 3.8vw, .875rem); }
+    .source-mode button { min-height: 0; padding: 5px 2px; font-size: .875rem; font-weight: 650; }
+    .source-mode button[aria-pressed="true"] { color: #fff; background: var(--green); border-color: var(--green); }
+    .motor-button {
+      display: grid; align-content: center; justify-items: center; gap: 4px;
+      padding: 16px 12px; font-size: 1.2rem; line-height: 1.3;
+    }
+    .motor-action { font-weight: 700; }
+    .motor-detail { font-size: .85rem; font-weight: 400; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    button[data-pulse="410"] { background: var(--green); color: #fff; border-color: var(--green); }
+    button:hover:enabled { filter: brightness(.94); }
+    button:disabled { opacity: .48; cursor: default; }
+    button:focus-visible { outline: 3px solid #a56328; outline-offset: 3px; }
+    .pressure {
+      margin-top: 16px; padding: 20px 22px; background: #fff;
+      border: 1px solid var(--border); border-radius: 15px;
+    }
+    .legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 22px; margin: 13px 0 5px; font-size: .86rem; }
+    .pressure-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; }
+    .wearable-scale { display: flex; align-items: center; gap: 8px; font-size: .86rem; color: var(--muted); }
+    .wearable-scale input {
+      width: 5.3em; padding: 5px 7px; border: 1px solid #becdc7; border-radius: 6px;
+      color: var(--ink); background: var(--paper); font: inherit;
+    }
+    .legend span { display: inline-flex; align-items: center; gap: 6px; }
+    .source-label { font-weight: inherit; }
+    .key { display: inline-block; width: 17px; border-top: 2px solid; }
+    .thumb { color: var(--thumb); }
+    .forefinger { color: var(--forefinger); }
+    .tsf-finger-0 { color: #2458ab; }
+    .tsf-finger-1 { color: #7442a0; }
+    .tsf-line { border-top-style: dashed; }
+    canvas { display: block; width: 100%; height: 230px; }
+    #pressure-status { margin: 4px 0 0; color: var(--muted); font-size: .82rem; }
+    .trial-row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 5px 12px; margin-top: 6px;
+      font-size: .82rem; color: var(--muted); }
+    .trial-row label { display: flex; gap: 5px; align-items: center; cursor: pointer; }
+    #trial-cue:not(:empty) { margin-top: 6px; padding: 9px; border-radius: 6px; text-align: center;
+      color: var(--green); background: #edf6f2; font-weight: 700; font-variant-numeric: tabular-nums; }
+    #trial-status { font-variant-numeric: tabular-nums; color: var(--green); font-size: .82rem; }
+    #trial-status.error { color: #b42318; }
+    .mounted-peaks {
+      margin: 12px 0 0; padding-top: 10px; border-top: 1px solid var(--border); font-size: .86rem; text-align: right;
+    }
+    footer { display: flex; gap: 16px; align-items: center; justify-content: space-between; margin-top: 20px; }
+    footer p { margin: 0; font-size: .9rem; color: var(--muted); }
+    footer p.error { color: #8a3928; }
+    #stop { min-height: 38px; flex-shrink: 0; padding: 6px 14px; color: #fff; background: #b42318; border-color: #b42318; }
+    @media (max-width: 550px) {
+      .controls { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+      .motor-button { padding: 12px 6px; font-size: 1rem; }
+      .source-mode { justify-self: stretch; width: 100%; }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <p class="project">2026 Keystone Design (ChungAng University)</p>
+    <h1>Wearable Control</h1>
+  </header>
+  <section class="controls" aria-label="Wearable controls">
+    <button class="motor-button" type="button" data-channel="0" data-pulse="205" disabled>
+      <span>Thumb</span>
+      <strong class="motor-action">Release</strong>
+      <span class="motor-detail">Motor 2 <span class="motor-pulse">205</span></span>
+    </button>
+    <button class="motor-button" type="button" data-channel="1" data-pulse="205" disabled>
+      <span>Forefinger</span>
+      <strong class="motor-action">Release</strong>
+      <span class="motor-detail">Motor 1 <span class="motor-pulse">205</span></span>
+    </button>
+    <div class="source-mode" role="group" aria-label="Force Source">
+      <button type="button" data-mode="mujoco" aria-pressed="false" disabled>MuJoCo</button>
+      <button type="button" data-mode="tsf" aria-pressed="false" disabled>TSF-85</button>
+    </div>
+    <div class="control-actions">
+      <button id="reset-connections" class="icon-button" type="button">
+        <span class="button-icon" aria-hidden="true">⟳</span><span>Reconnect</span>
+      </button>
+      <button id="pressure-zero" class="icon-button" type="button" disabled>
+        <span class="button-icon" aria-hidden="true">◎</span><span>Calibrate</span>
+      </button>
+      <button id="follow-control" class="icon-button" type="button" aria-keyshortcuts="Space" title="Space" disabled>
+        <span class="button-icon" aria-hidden="true">▶</span><span class="button-label">Start Control</span>
+      </button>
+    </div>
+  </section>
+  <section class="pressure" aria-labelledby="pressure-title">
+    <div class="pressure-heading">
+      <h2 id="pressure-title">Live Force Streaming</h2>
+      <label class="wearable-scale" for="wearable-scale" title="Force target divided by this value. Wearable graph multiplied by this value.">Feedback divisor
+        <input id="wearable-scale" type="number" step="any" value="1" required disabled>
+      </label>
+    </div>
+    <div class="legend" aria-label="Latest force readings">
+      <span><i class="key thumb" aria-hidden="true"></i>Thumb <output id="pressure-0" aria-live="off">—</output></span>
+      <span><i class="key forefinger" aria-hidden="true"></i>Forefinger <output id="pressure-1" aria-live="off">—</output></span>
+      <span><i class="key tsf-line tsf-finger-0" aria-hidden="true"></i><b class="source-label">TSF Thumb</b> <output id="tsf-graph-0" aria-live="off">—</output></span>
+      <span><i class="key tsf-line tsf-finger-1" aria-hidden="true"></i><b class="source-label">TSF Forefinger</b> <output id="tsf-graph-1" aria-live="off">—</output></span>
+    </div>
+    <canvas id="pressure-chart" role="img" aria-label="Wearable and force source readings in newtons over the last 12 seconds"></canvas>
+    <p id="pressure-status" role="status">Waiting for sensor data…</p>
+    <div class="trial-row">
+      <label><input type="checkbox" id="trial-guide">Trial cues</label>
+      <span id="trial-status" role="status"></span>
+    </div>
+    <div id="trial-cue"></div>
+    <p class="mounted-peaks" title="Target limits in the display scale">Chart limits for targets · Thumb <span id="thumb-peak">4.74</span> N · Forefinger <span id="forefinger-peak">13.75</span> N</p>
+  </section>
+  <footer>
+    <p id="message" role="status" aria-live="polite"></p>
+    <button id="stop" class="icon-button" type="button">
+      <span class="button-icon" aria-hidden="true">⇥</span><span>Exit</span>
+    </button>
+  </footer>
+</main>
+<script>
+  const token = document.querySelector('meta[name="keystone-control"]').content;
+  const positions = [...document.querySelectorAll('button[data-channel]')];
+  const stop = document.querySelector('#stop');
+  const message = document.querySelector('#message');
+  const resetButton = document.querySelector('#reset-connections');
+  const sourceButtons = [...document.querySelectorAll('.source-mode button')];
+  const sourceLabels = [...document.querySelectorAll('.source-label')];
+  const followButton = document.querySelector('#follow-control');
+  const followIcon = followButton.querySelector('.button-icon');
+  const followLabel = followButton.querySelector('.button-label');
+  // Keys match the motor buttons. The first value selects the corresponding input trace.
+  const targetLimits = JSON.parse('__TARGET_LIMITS__');
+  const followSettings = {0: [0, null, targetLimits[0]], 1: [1, null, targetLimits[1]]};
+  const trialStatus = document.querySelector('#trial-status');
+  const guide = document.querySelector('#trial-guide');
+  const cue = document.querySelector('#trial-cue');
+  const tsfSteps = [[2, 'No load'], [5, 'Thumb only · 3 N'], [7, 'Release'],
+                    [10, 'Forefinger only · 3 N'], [12, 'Release'],
+                    [15, 'Both pads · 3 N each'], [17, 'Release']];
+  const cupSteps = [[30, 'Lift the cup · 8 cm for 0.5 s']];
+  let cueStart = null;
+  function renderCue() {
+    if (!guide.checked || !state.following || state.releasing || cueStart === null) {
+      cue.textContent = '';
+      return;
+    }
+    const t = (performance.now() - cueStart) / 1000;
+    const phase = (state.mode === 'tsf' ? tsfSteps : cupSteps).find(([end]) => t < end);
+    const text = phase ? phase[1] + '  ·  ' + Math.ceil(phase[0] - t) + ' s' : 'Time elapsed · Press Stop Control';
+    if (text !== cue.textContent) cue.textContent = text;
+  }
+  const motorNames = ['Motor 2', 'Motor 1'];
+  const fingerNames = ['Thumb', 'Forefinger'];
+  const controlActive = 'Tracking TSF-85 force.';
+  const controlStopped = 'Control stopped.';
+  const controlReleased = 'Control stopped. Both motors released to PWM 205.';
+  // The panel API returns these messages in Korean. Translate them at the display boundary.
+  const apiMessageLabels = new Map([
+    ['추종 정지', controlStopped],
+    ['TSF 힘 추종 중', controlActive],
+    ['웨어러블 압력센서 신호가 끊겨 제어를 정지했습니다.', 'Control stopped because the wearable force signal was lost.'],
+    ['검지 압력센서(A0) 신호가 끊겨 제어를 정지했습니다.', 'Control stopped because the forefinger sensor (A0) disconnected.'],
+    ['엄지 압력센서(A1) 신호가 끊겨 제어를 정지했습니다.', 'Control stopped because the thumb sensor (A1) disconnected.'],
+    ['Uno에 목표값이 전달되지 않아 제어를 정지했습니다.', 'Control stopped because the force targets did not reach the Uno.'],
+    ['Uno가 서보 드라이버에 PWM 값을 쓰지 못했습니다.', 'The Uno could not write PWM values to the servo driver.'],
+    ['TSF-85 연결 중', 'Connecting to the TSF-85…'],
+    ['Keystone의 Robotiq SDK 또는 pyserial이 없습니다.', 'Keystone is missing the Robotiq SDK or pyserial.'],
+    ['TSF-85 스트림이 종료됐습니다. USB 연결 후 전체 초기화를 누르세요.', 'The TSF-85 stream ended. Connect USB and select Reconnect.'],
+    ['웨어러블 USB 포트를 찾을 수 없습니다.', 'The wearable USB port was not found.'],
+    ['웨어러블 연결 준비 중입니다. 잠시 후 다시 확인해 주세요.', 'The wearable is connecting. Check again in a moment.'],
+    ['웨어러블 PWM 해제 또는 새 압력 데이터 응답이 없습니다.', 'The wearable did not confirm PWM was disabled or send new force readings.'],
+    ['Uno 원본 펌웨어 백업 경로를 찾을 수 없습니다.', 'The original Uno firmware backup was not found.'],
+    ['Uno의 원본 펌웨어 복원에 실패했습니다. 백업을 보존했습니다.', 'Could not restore the original Uno firmware. The backup was saved.'],
+    ['Uno 원본 펌웨어 백업이 완전하지 않습니다.', 'The original Uno firmware backup is incomplete.'],
+    ['패널 세션이 종료됐습니다.', 'The control session has ended.'],
+    ['추종을 정지한 다음 TSF 영점을 잡아 주세요.', 'Stop control before zeroing the TSF-85.'],
+    ['TSF 핑거 데이터가 들어올 때 영점을 잡아 주세요.', 'Wait for TSF-85 sensor readings before zeroing.'],
+    ['패널이 종료됐습니다.', 'The control session has ended.'],
+    ['TSF 영점 보정 중 센서 수신이 끊겼습니다.', 'TSF-85 sensor readings stopped during zero calibration.'],
+    ['제어를 정지하고 웨어러블을 연결한 뒤 접촉 위치를 보정해 주세요.', 'Stop control and connect the wearable before calibrating contact positions.'],
+    ['Uno에서 보정 종료와 PWM 해제를 확인하지 못했습니다.', 'The Uno did not confirm that calibration was complete and PWM was disabled.'],
+    ['풀림 위치에서 웨어러블 압력 신호를 읽지 못했습니다.', 'The wearable sensor could not be read at the released position.'],
+    ['접촉 검사 중 웨어러블 압력 신호가 끊겼습니다.', 'The wearable force signal was lost during contact calibration.'],
+    ['접촉 검사 중 Uno 통신이 끊겼습니다.', 'Communication with the Uno was lost during contact calibration.'],
+    ['접촉 위치를 찾는 시간이 초과됐습니다.', 'Timed out while finding the contact position.'],
+    ['Uno 상태를 확인하고 추종을 다시 시작해 주세요.', 'Check the Uno connection and start control again.'],
+    ['웨어러블 압력 데이터가 들어올 때 시작해 주세요.', 'Wait for wearable sensor readings before starting control.'],
+    ['선택한 TSF 핑거의 연결과 영점을 확인해 주세요.', 'Check the selected TSF-85 sensor connections and zero calibration.'],
+    ['웨어러블 센서의 무부하 값을 읽으려면 잠시 기다려 주세요.', 'Waiting for unloaded force readings from the wearable.'],
+    ['웨어러블 센서를 풀림 위치에 두고 연결을 확인해 주세요.', 'Release the wearable and check its sensor connections.'],
+    ['웨어러블 압력 통신이 끊겼습니다.', 'The wearable force signal was lost.'],
+    ['Uno가 힘 추종 명령의 수신을 확인하지 못했습니다.', 'The Uno did not acknowledge the force control command.'],
+    ['TSF 핑거 수신이 끊겼습니다.', 'The TSF-85 sensor signal was lost.'],
+    ['Uno의 PWM 해제 응답이 없습니다.', 'The Uno did not confirm that PWM was disabled.'],
+    ['Uno의 추종 정지 응답을 기다리는 중입니다.', 'Waiting for the Uno to confirm that control has stopped.'],
+    ['Uno가 연결될 때까지 기다려 주세요.', 'Wait for the Uno to connect.'],
+    ['TSF 추종을 정지하고 Uno 상태를 확인해 주세요.', 'Stop control and check the Uno connection.'],
+    ['Uno가 위치 명령의 완료를 확인하지 못했습니다.', 'The Uno did not confirm that the position command completed.'],
+    ['로컬 주소로 열어 주세요.', 'Open the control panel using the local address.'],
+    ['페이지를 찾을 수 없습니다.', 'Page not found.'],
+    ['제어 패널을 새로고침해 주세요.', 'Reload the control panel.'],
+    ['추종 설정을 확인해 주세요.', 'Check the force control settings.'],
+    ['추종할 모터를 선택해 주세요.', 'Select a motor for force control.'],
+    ['TSF 핑거, counts/N, 웨어러블 출력 한계를 입력해 주세요.', 'Enter the TSF-85 sensor, counts per newton, and wearable force limit.'],
+    ['TSF 보정값과 웨어러블의 채널별 출력 한계를 확인해 주세요.', 'Check the TSF-85 calibration and the wearable force limit for each channel.'],
+    ['두 모터에는 서로 다른 TSF 핑거를 선택해 주세요.', 'Select a different TSF-85 sensor for each motor.'],
+    ['세션을 종료했습니다. 터미널의 펌웨어 복원 로그를 확인해 주세요.', 'The session ended. Check the firmware restoration log in the terminal.'],
+    ['지원하지 않는 위치 명령입니다.', 'Unsupported position command.'],
+  ]);
+  const chart = document.querySelector('#pressure-chart');
+  const context = chart.getContext('2d');
+  const wearableForcePerCount = Number('__WEARABLE_FORCE_PER_COUNT__');
+  const scaleInput = document.querySelector('#wearable-scale');
+  const thumbPeak = document.querySelector('#thumb-peak');
+  const forefingerPeak = document.querySelector('#forefinger-peak');
+  const pressureZeroButton = document.querySelector('#pressure-zero');
+  const pressureStatus = document.querySelector('#pressure-status');
+  const thumbOutput = document.querySelector('#pressure-0');
+  const forefingerOutput = document.querySelector('#pressure-1');
+  const tsfGraphOutputs = [document.querySelector('#tsf-graph-0'), document.querySelector('#tsf-graph-1')];
+  const tsfColors = [...document.querySelectorAll('.tsf-line')].map(key => getComputedStyle(key).color);
+  const chartColors = ['--thumb', '--forefinger'].map(
+    name => getComputedStyle(chart).getPropertyValue(name).trim()
+  );
+  const rawPressureZero = [0, 0];
+  const lastFollowPwm = [null, null];
+  let reloadingSession = false;
+  let busy = false;
+  let stopped = false;
+  let resetting = false;
+  let state = {connection: 'starting', demo: false, last: [null, null], mode: 'tsf', source_generation: null};
+  let readings = {window_ms: 12000, samples: [], tactile: [[], []]};
+  let pressureZero = null;
+  let pressureSnapshotAt = 0;
+  let zeroingPressure = false;
+  let pressureZeroMessage = '';
+  let followCommandVersion = 0;
+  let wearableScale = 1;
+  try {
+    const saved = Number(localStorage.getItem('keystone-wearable-scale'));
+    if (validWearableScale(saved)) wearableScale = saved;
+  } catch {
+    // The current tab can still adjust the scale when browser storage is unavailable.
+  }
+  scaleInput.value = wearableScale;
+
+  function validWearableScale(scale) {
+    const forcePerCount = wearableForcePerCount * scale;
+    return Number.isFinite(scale) && scale > 0 && forcePerCount > 0 && Number.isFinite(1023 * forcePerCount);
+  }
+
+  function displayedWearableScale() {
+    return state.following ? state.follow_scale ?? 1 : wearableScale;
+  }
+
+  function formatApiMessage(text) {
+    return (text ?? '').split(' · ').map(part => apiMessageLabels.get(part) ?? part).join(' · ');
+  }
+
+  async function postCommand(path, options = {}) {
+    const {headers, ...request} = options;
+    const response = await fetch(path, {
+      ...request, method: 'POST', headers: {...headers, 'X-Keystone-Control': token}
+    });
+    const result = await response.json();
+    if (response.status === 403 && result.error === '제어 패널을 새로고침해 주세요.') {
+      reloadingSession = true;
+      render();
+      renderPressure();
+      location.reload();
+      throw new Error('Reloading the panel. Press the button again when it is ready.');
+    }
+    if (!response.ok) throw new Error(formatApiMessage(result.error));
+    return result;
+  }
+
+  function syncSource(next) {
+    if (state.source_generation !== next.source_generation) {
+      readings.tactile = [[], []];
+      readings.cursor = null;
+      pressureZeroMessage = '';
+      drawPressure();
+    }
+    state.mode = next.mode;
+    state.source_generation = next.source_generation;
+    const name = state.mode === 'mujoco' ? 'MuJoCo' : 'TSF';
+    sourceLabels.forEach((label, index) => { label.textContent = name + ' ' + fingerNames[index]; });
+  }
+
+  function render() {
+    const connection = state.connection;
+    guide.disabled = busy || state.following || state.releasing || stopped;
+    renderCue();
+    trialStatus.classList.toggle('error', Boolean(state.trial_error));
+    trialStatus.textContent = state.trial_error ? 'Recording error · ' + state.trial_error :
+      state.trial ? (state.following ? 'Recording · ' : 'Last trial · ') + state.trial : '';
+    const unavailable = reloadingSession || busy || zeroingPressure || stopped || resetting || state.resetting || state.releasing ||
+      state.calibrating_contact;
+    followIcon.textContent = state.following ? '■' : '▶';
+    followLabel.textContent = state.following ? 'Stop Control' : 'Start Control';
+    followButton.classList.toggle('running', Boolean(state.following));
+    followButton.disabled = unavailable || (!state.following && connection !== 'ready');
+    scaleInput.disabled = unavailable || Boolean(state.following);
+    if (state.following || (document.activeElement !== scaleInput && scaleInput.validity.valid)) {
+      scaleInput.value = displayedWearableScale();
+    }
+    for (const button of sourceButtons) {
+      button.setAttribute('aria-pressed', String(state.source_generation !== null && button.dataset.mode === state.mode));
+      button.disabled = unavailable || state.following || state.source_generation === null;
+    }
+    for (const button of positions) {
+      const channel = Number(button.dataset.channel);
+      const release = (lastFollowPwm[channel] ?? state.last[channel]) !== 205;
+      button.dataset.pulse = release ? '205' : '410';
+      button.querySelector('.motor-action').textContent = release ? 'Release' : 'Push';
+      button.querySelector('.motor-pulse').textContent = button.dataset.pulse;
+      button.disabled = unavailable || state.following || connection !== 'ready';
+    }
+    resetButton.disabled = unavailable;
+    stop.disabled = unavailable || connection === 'closed';
+  }
+
+  function show(messageText, error = false) {
+    message.textContent = messageText;
+    message.classList.toggle('error', error);
+  }
+
+  function rememberFollowPwm(status) {
+    status.follow_pulses?.forEach((pulse, channel) => {
+      if (pulse != null) lastFollowPwm[channel] = pulse;
+    });
+  }
+
+  async function toggleFollow() {
+    if (followButton.disabled) return;
+    const start = !state.following;
+    if (start && !scaleInput.reportValidity()) return;
+    followCommandVersion++;
+    busy = true;
+    const starting = state.mode === 'mujoco' ? 'Resetting MuJoCo and starting control…' : 'Starting control…';
+    show(start ? starting : 'Stopping control and releasing both motors…');
+    render();
+    renderPressure();
+    try {
+      const result = await postCommand(start ? '/api/tsf/start' : '/api/tsf/stop', {
+        headers: {'Content-Type': 'application/json'},
+        body: start ? JSON.stringify({channels: followSettings, wearable_scale: wearableScale}) : undefined,
+        signal: AbortSignal.timeout(5000)
+      });
+      if (start === result.active) lastFollowPwm.fill(null);
+      if (result.last) state.last = result.last;
+      state.following = result.active;
+      cueStart = start && result.active ? performance.now() : null;
+      state.follow_scale = result.follow_scale;
+      state.follow_pulses = result.pulses;
+      rememberFollowPwm(state);
+      const status = formatApiMessage(result.message);
+      show(result.active ? status || controlActive : status || controlStopped,
+        start !== result.active || (!start && Boolean(status) && status !== controlReleased));
+    } catch (error) {
+      show(error.message || 'Could not change the control state.', true);
+    } finally {
+      busy = false;
+      render();
+      renderPressure();
+      refresh();
+    }
+  }
+
+  async function resetConnections() {
+    followCommandVersion++;
+    resetting = true;
+    show(state.mode === 'mujoco' ? 'Reconnecting the wearable and MuJoCo…' : 'Checking USB connections…');
+    render();
+    try {
+      const result = await postCommand('/api/reset', {signal: AbortSignal.timeout(50000)});
+      syncSource(result);
+      const {gello, wearable, tsf, mujoco} = result;
+      const issues = [
+        !gello.port && 'GELLO disconnected',
+        !wearable.stream && (formatApiMessage(wearable.error) || 'Waiting for wearable sensor data'),
+        tsf && !tsf.fingers.length && (formatApiMessage(tsf.error) || 'Waiting for TSF-85 sensor data'),
+        mujoco && !mujoco.stream && (mujoco.error || 'Waiting for MuJoCo force data'),
+      ].filter(Boolean);
+      show(issues.length ? issues.join(' · ') : 'Connection check complete.', issues.length > 0);
+    } catch (error) {
+      show(error.message || 'Could not check USB connections.', true);
+    } finally {
+      resetting = false;
+      render();
+      refresh();
+    }
+  }
+
+  async function changeSource(button) {
+    const {mode} = button.dataset;
+    if (mode === state.mode || button.disabled) return;
+    followCommandVersion++;
+    busy = true;
+    show('Switching force source…');
+    render();
+    try {
+      const result = await postCommand('/api/mode/' + mode, {signal: AbortSignal.timeout(25000)});
+      syncSource(result);
+      show('');
+    } catch (error) {
+      show(error.message || 'Could not switch force sources.', true);
+    } finally {
+      busy = false;
+      render();
+      renderPressure();
+      refresh();
+    }
+  }
+
+  function drawPressure() {
+    const {width, height} = chart.getBoundingClientRect();
+    if (!width || !height) return;
+    const pixelRatio = window.devicePixelRatio || 1;
+    const pixelsWide = Math.round(width * pixelRatio);
+    const pixelsHigh = Math.round(height * pixelRatio);
+    if (chart.width !== pixelsWide) chart.width = pixelsWide;
+    if (chart.height !== pixelsHigh) chart.height = pixelsHigh;
+    context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+    context.clearRect(0, 0, width, height);
+    const left = 36, right = width - 14, top = 26, bottom = height - 25;
+    const {window_ms: windowMs, samples, tactile} = readings;
+    const zero = pressureZero ?? rawPressureZero;
+    const forcePerCount = wearableForcePerCount * displayedWearableScale();
+    let maxY = 16;
+    for (const row of samples) {
+      const peak = Math.max(row[1] - zero[0], row[2] - zero[1]) * forcePerCount;
+      if (peak > maxY) maxY = peak;
+    }
+    for (const series of tactile) {
+      for (const row of series) if (row[1] > maxY) maxY = row[1];
+    }
+    tactile.forEach((series, finger) => {
+      const latest = series.at(-1);
+      tsfGraphOutputs[finger].textContent = latest && latest[0] < 500
+        ? latest[1].toFixed(2) + ' N'
+        : '—';
+    });
+    const x = age => right - age * (right - left) / windowMs;
+    const y = value => bottom - value * (bottom - top) / maxY;
+    context.font = '11px system-ui, sans-serif';
+    context.fillStyle = '#536861';
+    context.strokeStyle = '#dbe5e0';
+    context.lineWidth = 1;
+    context.textAlign = 'right';
+    context.textBaseline = 'middle';
+    context.fillText('(N)', left - 6, top - 16);
+    for (let tick = 0; tick <= 4; tick++) {
+      const value = maxY * tick / 4;
+      context.beginPath();
+      context.moveTo(left, y(value));
+      context.lineTo(right, y(value));
+      context.stroke();
+      context.fillText(String(Number(value.toFixed(1))), left - 6, y(value));
+    }
+    context.textAlign = 'center';
+    for (let tick = 0; tick <= 4; tick++) {
+      const age = windowMs * (1 - tick / 4);
+      const position = x(age);
+      context.beginPath();
+      context.moveTo(position, top);
+      context.lineTo(position, bottom);
+      context.stroke();
+      context.fillText(age ? '-' + age / 1000 + ' s' : 'Now', position, bottom + 13);
+    }
+    context.save();
+    context.beginPath();
+    context.rect(left, top, right - left, bottom - top + 1);
+    context.clip();
+    for (let channel = 0; channel < 2; channel++) {
+      context.strokeStyle = chartColors[channel];
+      context.lineWidth = 2;
+      context.beginPath();
+      let previousAge;
+      for (const sample of samples) {
+        const age = sample[0];
+        const value = (sample[channel + 1] - zero[channel]) * forcePerCount;
+        if (value < 0) {
+          previousAge = undefined;
+          continue;
+        }
+        if (previousAge === undefined || previousAge - age > 400) context.moveTo(x(age), y(value));
+        else context.lineTo(x(age), y(value));
+        previousAge = age;
+      }
+      context.stroke();
+    }
+    context.setLineDash([5, 3]);
+    tactile.forEach((series, finger) => {
+      context.strokeStyle = tsfColors[finger];
+      context.beginPath();
+      let previousAge;
+      for (const [age, value] of series) {
+        if (previousAge === undefined || previousAge - age > 400) context.moveTo(x(age), y(value));
+        else context.lineTo(x(age), y(value));
+        previousAge = age;
+      }
+      context.stroke();
+    });
+    context.restore();
+  }
+
+  function livePressure() {
+    const latest = readings.samples.at(-1);
+    if (latest && latest[0] + performance.now() - pressureSnapshotAt < 1000) return latest;
+    return null;
+  }
+
+  function renderPressure() {
+    renderCue();
+    const latest = livePressure();
+    const zero = pressureZero ?? rawPressureZero;
+    const scale = displayedWearableScale();
+    const forcePerCount = wearableForcePerCount * scale;
+    thumbPeak.textContent = (targetLimits[0] * scale).toFixed(2);
+    forefingerPeak.textContent = (targetLimits[1] * scale).toFixed(2);
+    pressureZeroButton.disabled = reloadingSession || stopped || busy || resetting || state.resetting || state.releasing ||
+      zeroingPressure || state.following || state.calibrating_contact || state.connection !== 'ready' || !latest;
+    thumbOutput.textContent = latest ? ((latest[1] - zero[0]) * forcePerCount).toFixed(2) + ' N' : '—';
+    forefingerOutput.textContent = latest ? ((latest[2] - zero[1]) * forcePerCount).toFixed(2) + ' N' : '—';
+    if (zeroingPressure) {
+      pressureStatus.textContent = 'Calibrating zero offsets and contact positions. The motors will move one at a time.';
+    } else if (state.connection === 'starting') {
+      pressureStatus.textContent = 'Connecting to the Arduino…';
+    } else if (state.connection === 'closed') {
+      pressureStatus.textContent = 'Arduino connection unavailable. Select Reconnect.';
+    } else {
+      pressureStatus.textContent = (state.mode === 'mujoco' && state.source_error) || pressureZeroMessage ||
+        (latest ? '' : 'Waiting for wearable sensor data…');
+    }
+  }
+
+  async function readPressure() {
+    const snapshotAt = performance.now();
+    const previous = readings.cursor;
+    const query = previous ? '?since=' + previous + '&epoch=' + readings.epoch : '';
+    const response = await fetch('/api/pressure' + query, {signal: AbortSignal.timeout(1000)});
+    if (!response.ok) throw new Error('Could not read sensor data.');
+    const {window_ms, samples, source_forces, source_generation, cursor, epoch, delta} = await response.json();
+    if (stopped || snapshotAt < pressureSnapshotAt || previous !== readings.cursor) return;
+    if (source_generation !== state.source_generation) {
+      readings.cursor = null;
+      return;
+    }
+    // Age the previous window using the monotonic server clock. Only new
+    // samples cross the HTTP boundary during normal chart updates.
+    const elapsed = (cursor - previous) / 1000;
+    function append(series, incoming) {
+      if (!delta) return incoming;
+      let expired = 0;
+      for (const point of series) {
+        point[0] += elapsed;
+        if (point[0] > window_ms) expired++;
+      }
+      if (expired) series.splice(0, expired);
+      series.push(...incoming);
+      return series;
+    }
+    // ADC order A0/A1 becomes panel order Thumb (CH1) / Forefinger (CH0).
+    const adc = samples.map(([age, a0, a1]) => [age, a1, a0]);
+    const tactile = source_forces.map((points, i) => append(readings.tactile[i], points));
+    readings = {window_ms, samples: append(readings.samples, adc), tactile, cursor, epoch};
+    pressureSnapshotAt = snapshotAt;
+    renderPressure();
+    drawPressure();
+  }
+
+  async function zeroAllPressure() {
+    if (pressureZeroButton.disabled) return;
+    zeroingPressure = true;
+    pressureZeroMessage = '';
+    render();
+    renderPressure();
+    drawPressure();
+    const report = [];
+    async function calibrate(name, path, timeout) {
+      try {
+        return await postCommand(path, {signal: AbortSignal.timeout(timeout)});
+      } catch (error) {
+        if (reloadingSession) throw error;
+        report.push(name + ' · ' + error.message);
+        return null;
+      }
+    }
+    try {
+      if (state.mode === 'tsf' && await calibrate('TSF-85 zero calibration', '/api/tsf/zero', 5000)) {
+        report.push('TSF-85 zero offsets applied');
+      }
+      const contact = await calibrate('Contact calibration', '/api/contact/calibrate', 24000);
+      if (contact) {
+        pressureZero = [contact.baselines[1], contact.baselines[0]];
+        state.last = [205, 205];
+        lastFollowPwm.fill(null);
+        const missing = contact.contact_pulses.flatMap((value, channel) => value == null ? [fingerNames[channel]] : []);
+        report.push(missing.length ? 'No contact detected for ' + missing.join(' and ') : 'Thumb and forefinger contact positions recorded');
+        report.push('Wearable zero offsets applied');
+      }
+      await readPressure().catch(() => report.push('Waiting for the chart to update'));
+    } catch (error) {
+      report.push('Calibration failed (' + error.message + ')');
+    } finally {
+      zeroingPressure = false;
+      pressureZeroMessage = report.join(' · ');
+      render();
+      renderPressure();
+    }
+  }
+
+  async function refreshPressure() {
+    if (stopped) return;
+    const snapshotAt = performance.now();
+    try {
+      await readPressure();
+    } catch {
+      if (!stopped && !zeroingPressure) {
+        if (snapshotAt < pressureSnapshotAt) return;
+        readings.cursor = null;
+        pressureSnapshotAt = -Infinity;
+        readings.tactile = [[], []];
+        renderPressure();
+        drawPressure();
+        pressureStatus.textContent = 'Could not read sensor data.';
+      }
+    } finally {
+      if (!stopped) setTimeout(refreshPressure, state.following && !document.hidden ? 75 : 250);
+    }
+  }
+
+  async function refresh() {
+    if (reloadingSession || busy || resetting || stopped) return;
+    const version = followCommandVersion;
+    try {
+      const response = await fetch('/api/state', {signal: AbortSignal.timeout(1500)});
+      const next = await response.json();
+      if (response.ok && !busy && !resetting && !stopped && version === followCommandVersion) {
+        const followEnded = (state.following || state.releasing) && !next.following && !next.releasing;
+        if (state.uno_generation !== undefined && state.uno_generation !== next.uno_generation) {
+          pressureZero = null;
+          pressureZeroMessage = '';
+          lastFollowPwm.fill(null);
+        }
+        if (next.contact_baselines) pressureZero = [next.contact_baselines[1], next.contact_baselines[0]];
+        syncSource(next);
+        state = next;
+        if (state.following) rememberFollowPwm(state);
+        if (followEnded) {
+          const status = formatApiMessage(state.follow_message);
+          if (status === controlReleased) lastFollowPwm.fill(null);
+          show(status || controlStopped, Boolean(status) && status !== controlStopped && status !== controlReleased);
+        }
+      }
+    } catch {
+      if (!busy && !resetting && !stopped && version === followCommandVersion) state.connection = 'closed';
+    }
+    render();
+    renderPressure();
+  }
+
+  async function send(path, text, completed = '') {
+    followCommandVersion++;
+    busy = true;
+    show(text);
+    render();
+    try {
+      const body = await postCommand(path);
+      syncSource(body);
+      state = body;
+      const position = /^\/api\/position\/([01])\//.exec(path);
+      if (position) lastFollowPwm[Number(position[1])] = null;
+      show(completed);
+      if (path === '/api/stop') {
+        stopped = true;
+        pressureZeroButton.disabled = true;
+        pressureStatus.textContent = 'Sensor recording ended.';
+      }
+    } catch (error) {
+      show(error.message || 'Could not send the command.', true);
+    } finally {
+      busy = false;
+      render();
+    }
+  }
+
+  for (const button of positions) {
+    button.addEventListener('click', () => {
+      if (button.disabled) return;
+      const {channel, pulse} = button.dataset;
+      const motor = motorNames[channel];
+      send('/api/position/' + channel + '/' + pulse, 'Moving ' + motor + '…');
+    });
+  }
+  guide.addEventListener('change', () => {
+    guide.blur();
+    renderCue();
+  });
+  pressureZeroButton.addEventListener('click', zeroAllPressure);
+  scaleInput.addEventListener('input', () => scaleInput.setCustomValidity(''));
+  scaleInput.addEventListener('change', () => {
+    const scale = scaleInput.valueAsNumber;
+    if (!validWearableScale(scale)) {
+      scaleInput.setCustomValidity('Enter a positive wearable scale.');
+      scaleInput.reportValidity();
+      return;
+    }
+    wearableScale = scale;
+    try {
+      localStorage.setItem('keystone-wearable-scale', String(scale));
+    } catch {
+      // The scale is still applied in the current tab.
+    }
+    renderPressure();
+    drawPressure();
+  });
+  followButton.addEventListener('click', toggleFollow);
+  document.addEventListener('keydown', event => {
+    if (event.code !== 'Space' || event.defaultPrevented || event.isComposing ||
+        event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    if (event.target.isContentEditable || event.target.closest?.('input, textarea, select, .source-mode button')) return;
+    event.preventDefault();
+    if (!event.repeat) toggleFollow();
+  });
+  resetButton.addEventListener('click', resetConnections);
+  for (const button of sourceButtons) {
+    button.addEventListener('click', () => changeSource(button));
+  }
+  stop.addEventListener('click', () => send('/api/stop', 'Ending the session…',
+    state.demo ? 'Demo ended.' : 'Uno firmware restored.'));
+  refresh();
+  setInterval(refresh, 500);
+  new ResizeObserver(drawPressure).observe(chart);
+  refreshPressure();
+</script>
+</body>
+</html>

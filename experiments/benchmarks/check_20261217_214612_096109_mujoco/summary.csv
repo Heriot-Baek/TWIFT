@@ -1,0 +1,4 @@
+captured_at,mode,stream,samples,duration_ms,received_hz,median_dt_ms,max_dt_ms
+2026-12-17T21:46:12.096109+09:00,mujoco,uno_idle,150,11918,12.5,80,84
+2026-12-17T21:46:12.096109+09:00,mujoco,thumb,600,11980,50.0,20,24
+2026-12-17T21:46:12.096109+09:00,mujoco,forefinger,600,11980,50.0,20,24
