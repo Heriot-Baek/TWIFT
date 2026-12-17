@@ -11,13 +11,13 @@ if [[ "$mode" != "--panel" && "$mode" != "--restore-panel" ]]; then
     exit 2
 fi
 if [[ ! -c "$device_link" ]]; then
-    echo 'Uno R3 USB 장치를 찾을 수 없습니다.' >&2
+    echo 'Could not find the Arduino Uno R3 on USB.' >&2
     exit 1
 fi
 mkdir -p "$firmware/build"
 exec 9>"$firmware/build/pressure-plot.lock"
 if ! flock -n 9; then
-    echo '압력 그래프를 닫고 Uno 프로그램 복원이 끝날 때까지 기다리세요.' >&2
+    echo 'Close the active force monitor and wait for the Uno firmware to be restored.' >&2
     exit 1
 fi
 device=$(realpath -e -- "$device_link")
@@ -53,10 +53,10 @@ restore() {
     flash_mount=()
     if avr -D -U "flash:w:/backup/$application_before" &&
        avr -n -U "flash:v:/backup/$flash_before"; then
-        echo 'Uno의 기존 프로그램을 복원하고 검증했습니다.' >&2
+        echo 'Original Uno firmware restored and verified.' >&2
         exit "$status"
     fi
-    printf 'Uno 복원에 실패했습니다. 백업 위치: %s\n' "$backup" >&2
+    printf 'Could not restore the Uno firmware. Backup saved at %s\n' "$backup" >&2
     exit 3
 }
 
@@ -64,7 +64,7 @@ if [[ "$mode" == "--restore-panel" ]]; then
     backup=$(realpath -e -- "${2:-}")
     if [[ "$backup" != "$firmware/backups/uno-servo-panel-"* ||
           ! -s "$backup/flash-before.bin" || ! -s "$backup/application-before.bin" ]]; then
-        echo '복원할 Uno 세션 백업을 찾을 수 없습니다.' >&2
+        echo 'Could not find a valid Uno session backup to restore.' >&2
         exit 3
     fi
     restore

@@ -1,108 +1,106 @@
-# Keystone Design · 엄지와 검지용 손끝 힘 피드백 웨어러블
+# Fingertip feedback · Early design notes
 
-> 이 문서는 12월 9일의 설계 기록입니다. 현재 실행 방법은 [프로젝트 안내](../README.md), Uno R3 배선과 센서 대응은 [장치 안내](../firmware/README.md)를 따릅니다.
+[Project overview](../README.md) · [Current Uno R3 wiring and firmware](../firmware/README.md) · [Experiment protocol](../experiments/README.md)
 
-**대상** — 기존 CAD·회로·펌웨어 작업을 이어받는 Codex<br>
-**기준** — 2026년 12월 9일, Week 15 발표 및 사용자 설명<br>
-**현재 단계** — 기구 수정·재출력·사포질과 회로 시뮬레이션까지 진행했다. 손끝 센서 장착, 최종 조립, 실제 TSF-85 연동, 힘 제어 튜닝 및 검증은 남아 있다.
+**Design record from December 9, 2026.** These notes capture the Week 15 presentation and the team's account of the prototype. The board on the original perfboard was a **Teensy 4.1**. The working system later moved to an **Arduino Uno R3**. Use the [firmware guide](../firmware/README.md) for today's pin assignments, supply voltages and operating procedure.
 
-## 1. 무엇을 만드는가
+At the time of this handoff, the team had revised the CAD, reprinted and sanded the parts, and demonstrated a circuit simulation. Mounting the fingertip sensors, assembling the mechanism, connecting the physical TSF-85 and testing the force controller were still open tasks.
 
-원격조작 중 로봇 그리퍼가 물체에 닿으면, 조작자의 **오른손 엄지와 검지 지문면**에 해당 접촉을 두 채널로 나누어 전달하는 웨어러블이다. 로봇이 접촉하지 않을 때는 두 접촉판이 손끝에서 떨어져 지문면을 누르지 않는 것이 설계 목표다. 한쪽만 접촉하면 해당 손가락만 반응해야 한다.
+## What the wearer should feel
 
-| 구분 | 엄지와 검지 각각에서 하는 일 |
-|---|---|
-| 로봇 쪽 입력 | Robotiq TSF-85에서 해당 그리퍼 핑거의 접촉 데이터를 읽는다. |
-| 목표값 | 로봇 쪽 데이터를 손끝에서 재현할 목표 접촉력으로 변환한다. 변환식과 힘 상한은 미확정이다. |
-| 착용자 쪽 구동 | 손목의 서보가 와이어를 당기고, 손가락 끝의 휠과 접촉판이 회전해 지문면을 누른다. |
-| 착용자 쪽 피드백 | 접촉판에 장착할 압력센서가 피부에 실제로 전달되는 힘을 추정한다. 제어기는 목표와 실측의 차이를 보고 서보 명령을 조정한다. |
-| 접촉 해제 | 서보가 와이어 장력을 풀면 손가락부 토션스프링이 접촉판을 열린 위치로 복귀시키도록 설계했다. 실제 복귀 여부는 조립 후 시험한다. |
+The design conveys contact at the robot gripper to the pads of the **right thumb and forefinger**. Each finger has its own cable and contact plate. Both plates should clear the skin when the gripper is open. Contact on one gripper finger should engage only its corresponding plate.
 
-전달 대상은 손끝마다 **한 개의 접촉력 값**이다. 현재 기구로 TSF의 공간 압력 분포 전체, 전단력, 진동을 그대로 재현한다고 설명하지 않는다. 로봇 그리퍼 자체를 제어하는 것이 이번 웨어러블의 주 기능은 아니다.
+| Stage | Design intent for each finger |
+| --- | --- |
+| Input | Read the corresponding tactile pad on the Robotiq TSF-85. |
+| Target | Convert the reading to a desired fingertip force. The conversion and upper limit were still open questions. |
+| Actuation | A wrist-mounted servo winds a cable that turns a wheel and rotates the contact plate toward the fingertip. |
+| Feedback | A sensor on the plate estimates the contact force. The controller adjusts cable tension using the difference between the target and the estimate. |
+| Release | As the servo unwinds the cable, a torsion spring should return the plate to its open position. Spring return still needed a physical test. |
 
-## 2. 기구와 CAD
+The mechanism represents **one contact force per fingertip**. Reproducing the full pressure map, shear forces or vibration was outside its scope. The wearable provided feedback to the operator. Gripper motion was a separate control task.
 
-- **설계 도구** — Autodesk Fusion 360. 기존 모델과 실제 출력물을 우선 사용한다. 손목에 서보 2개, 손가락마다 와이어·휠·접촉판·복귀용 토션스프링 각 1개가 설계 개념이다.
-- **설계 가동 범위** — 손끝 기구의 전체 회전 범위는 약 90°를 목표로 했다. 이 값은 서보 펄스 폭이나 서보축의 안전 회전각과 다르다. 각 손가락의 열림 방향, 접촉 시작점, 기구 끝점은 별도로 측정한다.
-- **이번 주 완료** — 초기 출력물의 맞물림 간격에 문제가 있어 CAD를 수정했다. 부품을 다시 출력하고 접촉면을 사포로 다듬어 움직임을 개선하고자 했다. 마찰, 유격, 출력 힘의 정량 측정 결과는 없다.
-- **CAD를 수정할 때** — 착용부는 작고 매끄럽게 유지하고, 센서·모터·축·스프링의 실측 치수에 맞추어 장착 홈과 여유 공간을 설계한다. 센서 감지부가 압박 위치에 놓이는지, 열린 상태에서 닿지 않는지, 센서 꼬리와 와이어가 회전부에 끼지 않는지 확인한다. 출력 공차나 휠 반경은 원본과 실측을 보고 정한다.
-- **이전에 검토한 스프링** — 아래 자료 목록의 두 상품은 후보였다. 엄지와 검지에 각 1개가 필요하며, 구매 시 2~5개 소량을 선호했다. 최종 품번, 감김 방향, 스프링 상수와 장착 여부는 미확인이다.
+## Mechanical design
 
-## 3. 보유 부품 및 기존 회로
+The Autodesk Fusion 360 model called for two wrist servos and one cable, wheel, contact plate and torsion spring per finger. The target travel of approximately **90°** referred to the fingertip mechanism. Servo shaft travel, pulse limits, the direction of opening and the first point of contact all needed separate measurements.
 
-| 부품 | 확인한 사실 | 아직 확인할 사항 |
-|---|---|---|
-| Teensy 4.1 | 만능기판에 장착된 실제 제어보드. Arduino 방식으로 새 스케치를 작성할 계획이다. | 현재 탑재 펌웨어, 실제 전원 경로 |
-| PCA9685 서보 드라이버 | Teensy와 I²C로 통신하고 서보 2개에 PWM을 보내는 구성이다. | 실제 I²C 주소, 채널 번호와 손가락 대응 |
-| 서보모터 2개 | 번호 표기가 있다. 라벨을 읽을 수 있는 한 대는 TowerPro MG92B다. 제조사 동작 전압 5.0~6.6 V, 외형 22.8 × 12 × 31 mm, 정지 토크 5 V에서 약 3.1 kgf·cm이다. | 두 번째 모터 라벨, 펄스 범위, 회전 방향, 실제 부하 전류. 정지 토크를 손끝 허용 힘으로 환산해 쓰지 않는다. |
-| 손끝 압력센서 2개 | 원형 필름형이며 엄지·검지에 각 1개 사용할 예정이다. 사진은 센서 2개가 겹쳐 있는 것으로 보인다. | 정확한 품번, 한 개당 단자 수, 무부하/가압 저항, 장착 후 보정값. 2단자 FSR 방식은 유력한 추정이다. |
-| BNO055 | 기존 기판의 9축 자세 센서. 사용자는 기존 납땜을 유지하고 소프트웨어에서 사용하지 않기로 했다. | 새 펌웨어에서 초기화할 필요가 없다. 물리적 제거도 계획하지 않는다. |
-| 전원·보조부품 | 빵판 전원 레일, 점퍼선, 만능기판이 있고 사용자는 멀티미터를 보유한다. 서보용 외부 전원으로 DC 5 V / 3 A 정전압을 제안한 상태다. | 해당 전원의 실제 사용 여부, 사양과 극성, 빵판과 VIN 사이의 연결 |
-| Robotiq TSF-85 | 로봇 그리퍼 쪽 촉각 입력이다. 착용자 손가락에 붙일 센서와 별개의 장치다. | 실험실에서 사용할 하드웨어·SDK 버전, 캡처 데이터, 양쪽 핑거 ID와 엄지·검지 대응 |
+The first print had too little clearance between mating parts. The team revised the model, printed it again and sanded the contact surfaces. Friction, backlash and output force had yet to be quantified.
 
-**사용자 확인 사항** — 기존 모터 회로가 작동하는 모습을 본 적은 있으나 직접 구동한 적은 없다. 원래 사용하던 Arduino 파일(.ino)은 보유하지 않아 새로 작성해야 한다. 과거에 빵판 쪽으로 배터리를 연결한 것 같다고 했으나 정확한 경로는 기억하지 못한다. Arduino Uno는 과거 검토안이며 현재 실물은 Teensy 4.1이다.
+For the next CAD revision, the team planned to use the original model and printed parts as references.
 
-## 4. 핀과 전원
+- Measure the sensor, servo, shaft and spring before sizing recesses. Use the actual print tolerances and wheel radius.
+- Keep the finger mounts compact and smooth. Center each sensing area under the load and check for clearance with the plate open.
+- Route the sensor tail and cable clear of moving parts throughout the full travel.
+- Fit one torsion spring per finger. The team preferred a small order of two to five springs. The two [candidate listings](#design-references) were still under review. Part number, winding direction, spring rate and installation were unconfirmed.
 
-이 표는 주간 발표와 사진을 기준으로 한 배선 기록이다. 두 지점 사이의 도통 또는 실제 전압을 측정한 결과와 구분한다.
+## Hardware at the time of the handoff
 
-| 위치 | 기판 기능 · 자료에 보이는 선 | 다음 확인 |
-|---|---|---|
-| Teensy 18 → PCA9685 SDA | 기본 I²C 데이터. 발표 자료에는 Teensy 쪽 보라색, 드라이버 쪽 보라색으로 표기 | 양 끝 도통 확인 |
-| Teensy 19 → PCA9685 SCL | 기본 I²C 클록. Teensy 쪽 흰색, 드라이버 쪽 회색으로 표기 | 중간 점퍼에서 색이 바뀔 수 있어 양 끝 확인 |
-| Teensy 3.3V → PCA9685 VCC | 권장 논리 전원. 드라이버 쪽 빨간 선이 VCC로 보이며, 이전 전체 사진에서는 끝이 풀려 있다. | 현재 연결 여부와 3.3 V 확인 |
-| Teensy GND ↔ PCA9685 GND | 공통 접지. 드라이버 GND에도 보라색 선이 보인다. | SDA선과 색이 겹친다. 색으로 판정하지 않는다. |
-| Teensy A0 (14), A1 (15) | 손끝 압력센서용 아날로그 입력 후보 | 각 핀이 비어 있는지 확인하고 손가락별 대응 기록 |
-| PCA9685 OE | 기존 사진에서 미연결로 보인다. | 보드의 출력 활성 상태 확인 |
-| PCA9685 녹색 2핀 나사 단자 | 서보 전원 입력. 기존 사진에서 노란색·주황색 선이 빵판 쪽으로 이어짐. 측면 V+ 핀은 비어 있는 것으로 보임. | 단자의 +와 GND 및 기존 빵판 경로 확인. 사진의 위·아래, 선 색만으로 극성을 확정하지 않는다. |
-| PCA9685 서보 출력 | 두 서보가 인접한 채널에 꽂혀 있다. 실물 CH0·CH1은 추정. 시뮬레이션 화면은 검지 CH0, 엄지 CH1로 표기했다. | 무부하에서 한 채널씩 식별 후 설정에 반영 |
+| Component | What the team had established | What still needed verification |
+| --- | --- | --- |
+| Teensy 4.1 | Mounted on perfboard. The team planned a new Arduino-compatible sketch. | Existing firmware and actual power path. |
+| PCA9685 | The design used I²C from the Teensy and PWM to two servos. | I²C address and physical channel mapping. |
+| Two numbered servos | One readable label identified a TowerPro MG92B. The cited specifications were 5.0–6.6 V, 22.8 × 12 × 31 mm and about 3.1 kgf·cm stall torque at 5 V. | Second servo model, pulse limits, direction and loaded current. Stall torque alone cannot establish a permissible fingertip load. |
+| Two round film sensors | Photos appeared to show two overlapping sensors, one intended for each plate. A two-terminal force-sensitive resistor (FSR) was the working assumption. | Exact part, terminal count, resistance under load and mounted calibration. |
+| BNO055 | The nine-axis orientation sensor was already soldered to the board. The team chose to leave it in place and omit initialization. | No software integration was planned. |
+| Power and wiring | The team had breadboard rails, jumpers, perfboard and a multimeter. It proposed a regulated 5 V, 3 A supply for the servos. | Supply rating, polarity and any connection between the breadboard and VIN. |
+| Robotiq TSF-85 | The tactile pads belonged to the robot gripper. The wearable had separate fingertip sensors. | Hardware and SDK versions, sample captures and the mapping from pad IDs to fingers. |
 
-**검토한 전원 구성** — PC USB로 Teensy에 전원을 공급하고, Teensy 3.3 V로 PCA9685 VCC와 센서 분압 회로를 구동한다. 서보 전원은 외부 정전압 5 V의 +와 −를 PCA9685 녹색 단자에 공급하고 논리부와 GND를 공유한다. 3 A는 전원 공급 능력이며 서보에 강제로 흘릴 전류가 아니다. 실물 배선이 이 구성과 동일하다는 확인은 아직 없다.
+The team had seen the original motor circuit operate but had no copy of its Arduino sketch. A battery may previously have fed the breadboard. The wiring path was unknown. The Uno was still an alternative under consideration in December's initial design review.
 
-**통전 전** — USB·어댑터·배터리를 모두 분리하고 잔류 전압이 없는 상태에서 측정한다. 특히 녹색 단자 극성, 3.3 V와 VCC, 양쪽 GND, VCC와 V+의 분리, 서보 전원과 VIN의 연결 여부를 확인한다. 모터용 +5 V를 Teensy의 3.3 V·아날로그·I²C 핀이나 이 구성의 PCA9685 VCC에 넣지 않는다. Teensy 4.1은 기본적으로 VIN과 USB 전원이 연결되어 외부 VIN 전원과 USB의 동시 인가를 피해야 한다. 기존 점퍼나 납땜을 바꾸기 전에 현재 연결을 기록한다.
+## Historical Teensy wiring
 
-## 5. 펌웨어와 센서 데이터
+This table records what the team inferred from presentation slides and photographs. No continuity or voltage measurements had verified the connections. **These are the old Teensy connections.** The current Uno build uses different logic levels and a different FSR circuit.
 
-**목표 동작** — 엄지와 검지의 목표값, 손끝 측정값, 서보 명령, 한계를 각각 독립적으로 관리한다. 목표와 실제 힘의 차이에 따라 조금씩 감거나 풀며, 무접촉에서는 열린 위치로 돌아간다. 최종 목표는 압력센서 값을 단순히 서보 각도로 변환하는 것보다 한 단계 더 나아간 **손끝 접촉력 폐루프 제어**다.
+| Connection in the original design | Evidence from the review | Check proposed at the time |
+| --- | --- | --- |
+| Teensy 18 → PCA9685 SDA | Default I²C data pin. Both ends appeared purple. | Check continuity between pin 18 and SDA. |
+| Teensy 19 → PCA9685 SCL | Default I²C clock pin. The Teensy end appeared white and the driver end gray. | Check pin 19 against SCL across any intermediate jumper. |
+| Teensy 3.3 V → PCA9685 VCC | Proposed logic supply. The red wire at VCC appeared loose in an earlier photograph. | Trace the wire and verify the logic voltage. |
+| Teensy GND ↔ PCA9685 GND | The driver ground wire also appeared purple. | Check ground continuity independently of wire color. |
+| Teensy A0 (14) and A1 (15) | Candidate fingertip sensor inputs. | Check pin availability and record which finger uses each input. |
+| PCA9685 OE | Appeared unconnected. | Verify the output-enable state. |
+| PCA9685 green screw terminal | Yellow and orange wires ran toward the breadboard. The side V+ pin appeared unused. | Identify + and GND from the board markings and trace the breadboard connections. |
+| PCA9685 servo outputs | The two plugs occupied adjacent channels. The simulation assigned CH0 to the forefinger and CH1 to the thumb. | Identify each physical channel separately with the cables detached. |
 
-1. **로봇 입력.** TSF-85는 Robotiq 2F-85용 촉각 핑거팁이다. 공식 가이드에서 PC는 USB로 데이터를 받으며, 압력 분포는 핑거팁당 4 × 7개의 감지점으로 표현된다. 제안하는 연결은 **TSF 수집 모듈 → PC의 제조사 SDK → 손가락별 목표값 2개 → USB 시리얼 → Teensy**다. PC에서 Teensy로 보내는 포맷은 아직 결정하지 않았다.
-2. **단위.** TSF 원시 counts, 시뮬레이터가 표시하는 kPa, 손끝 센서 ADC, 힘(N)을 서로 구분한다. 실물 데이터의 기준값·단위를 확인하고 양쪽 핑거의 영점과 목표값 변환을 정한다. 압력 분포에서 힘을 구하려면 보정된 압력과 유효 면적이 필요하다. 원시 counts를 바로 더해 N으로 쓰지 않는다. 비교 가능한 보정이 되기 전에는 상대 접촉 신호로 기록한다.
-3. **손끝 센서.** 2단자 FSR로 확인되면 각 손가락에 3.3 V → FSR → 측정 노드(A0 또는 A1) → 고정 저항 → GND인 분압 회로를 검토한다. 분압 저항은 실제 사용 힘 범위의 저항값을 측정한 뒤 선택한다. 센서마다 장착한 접촉판에서 알려진 하중으로 영점과 보정곡선을 얻고 가압·감압 때 차이를 기록한다. 감지 시작 힘, 분해능, 최대 힘, 제어 상한은 서로 다른 수치다.
-4. **제어와 진단.** 와이어 장력 방향과 끝점을 파악하기 전에는 자동으로 큰 각도를 명령하지 않는다. 처음에는 센서값 읽기와 로그만 실행하고, 무부하 서보 명령, 모의 목표값, 실제 TSF 입력을 차례로 분리 시험할 수 있게 만든다. 손가락별 채널·회전 방향·열림/닫힘 펄스·보정값은 설정으로 둔다. 제어 주기, 주소, 이득, 최대 힘을 실측값처럼 하드코딩하지 않는다.
-5. **고장 대응.** 센서 단선이 무접촉과 유사할 수 있다. 압력이 낮다는 이유만으로 계속 와이어를 감지 않도록 이동 한계와 응답 감시를 둔다. 오래된 목표값, 통신 단절, 센서 이상, 과도한 힘에서는 당김을 중단하고 확인된 안전 복귀 동작을 수행하도록 설계한다. 서보 전원 차단만으로 기어와 와이어가 풀린다고 가정하지 않는다. 처음에는 손에 착용하지 않고 지그에서 해제·수동 분리까지 확인한다.
+The proposed supply arrangement used USB for the Teensy, its 3.3 V rail for PCA9685 logic and the sensor dividers, and an external regulated 5 V supply at the driver's green servo terminal. Both supplies shared ground. The 3 A figure described the supply's current capacity. The team had yet to confirm that the existing circuit followed this layout.
 
-## 6. 무엇을 해봤고, 무엇을 해야 하는가
+The review called for documenting jumpers and solder joints before making changes. With USB, adapter and battery disconnected and residual voltage cleared, the team would trace the terminal polarity, common ground, VCC and V+ separation, and any servo supply connection to VIN. The proposed circuit kept motor +5 V away from Teensy 3.3 V, analog and I²C pins and the driver's 3.3 V logic supply. The stock Teensy 4.1 links VIN and USB power, so the plan avoided powering both at once.
 
-| 완료 또는 확보 | 남은 일 |
-|---|---|
-| CAD 수정, 재출력, 접촉면 사포질 | 압력센서 2개 장착, 스프링·와이어·접촉판 최종 조립 |
-| 기존 Teensy/PCA9685 회로의 외관과 핀 기능 정리 | 전원·접지·I²C·채널을 실측으로 확인 |
-| Wokwi로 채널별 입력과 서보 동작을 모의한 화면을 발표 | 실제 Teensy용 펌웨어 작성, 실물 센서 읽기와 서보 무부하 시험 |
-| 목표 힘과 손끝 힘을 비교하는 제어 구상 | TSF 데이터 취득 및 손가락 대응 확인, 힘 제어 튜닝, 피드백 검증 |
+## Proposed sensing and control
 
-**권장 시험 순서**
+The team wanted independent closed-loop force control for each finger. A positive error would increase cable tension, a negative error would reduce it and loss of contact would return the plate to its open position.
 
-1. 기존 리포지터리에서 CAD, Wokwi 프로젝트, 실물 펌웨어, 핀표가 있는지 확인한다. 시뮬레이터의 대체 보드·배선을 실물 Teensy에 그대로 적용하지 않는다.
-2. 전원을 끈 상태에서 배선을 추적한다. 그다음 서보 전원을 분리한 상태로 제어부와 I²C 장치 인식, 두 손끝 센서의 원시값을 확인한다.
-3. 와이어를 분리하고 서보를 한 대씩 짧게 구동해 채널·방향을 기록한다. 지그에서 와이어를 연결한 뒤 열린 위치, 감기 시작점, 마찰과 스프링 복귀를 확인한다.
-4. 기준 하중으로 두 센서를 보정한다. 모의 목표값으로 엄지만 접촉, 검지만 접촉, 동시 접촉, 접촉 해제, 센서·통신 단절을 시험한다. 실제 TSF 데이터는 이 단계와 별도로 PC에서 먼저 기록한다.
-5. 실측에 근거한 힘·이동 제한 내에서 TSF 데이터를 연결한다. 시간, 목표 힘, 실측 힘, 서보 명령, 상태를 채널별로 기록한다. 정상상태 오차, 최대 초과 힘, 지연/복귀 시간, 반대쪽 손가락의 불필요한 반응을 평가한다. 현재 이 성능에 대한 실측 결과는 없다.
+**Robot input.** The TSF-85 fingertips for the Robotiq 2F-85 provide a 4 × 7 sensing array on each pad. The proposed path ran from the acquisition module over USB to the manufacturer's SDK on the PC. The PC would derive two targets and send them to the Teensy over serial. The message format was undecided.
 
-## 7. Codex가 받아야 할 자료와 사용자 선호
+**Units.** The review distinguished raw TSF counts, simulated pressure in kPa, wearable ADC counts and force in newtons. Converting a pressure map to force requires a calibrated pressure scale and effective area. Until the team could establish units and offsets for both fingers, it planned to report relative contact signals.
 
-- 기존 Fusion 360 원본 또는 STEP, 부품 치수, Wokwi 프로젝트(이전 파일명 `fingertip-wokwi.zip`), TSF 캡처 샘플은 확보되는 대로 연결한다. 이 Markdown에는 해당 원본, 실행 코드, 실측 로그가 첨부되어 있지 않다.
-- 사용자는 기호만 있는 회로도보다 **어느 보드의 몇 번 핀에 어느 선을 연결하는지**를 아두이노 예제처럼 설명하는 형식을 선호한다. 기존 납땜을 유지하고 BNO055를 코드에서 사용하지 않는다. 수업 발표 및 주간 보고서용 문장은 짧고 명확한 영어를 선호한다. 과제의 넓은 주제에는 AI 활용이 있으나, 현재 힘 제어를 위한 특정 AI 모델이나 데이터셋은 정하지 않았다.
+**Fingertip measurements.** For a two-terminal FSR, the proposed Teensy divider ran from 3.3 V through the FSR to A0 or A1, then through a fixed resistor to ground. The resistor value would depend on the measured resistance over the operating range. Each mounted sensor would need a zero point and calibration curve from known loads during both loading and unloading. Contact threshold, resolution, maximum measurable force and controller ceiling were separate quantities.
 
-## 8. 참고 자료
+**Control and faults.** The plan was to keep per-finger settings for channel, direction, open and closed pulse widths, and calibration. It called for measuring the useful travel and confirming the controller timing, address, gains and load limits. A broken sensor lead can resemble an unloaded fingertip. The proposed controller would limit travel, monitor the response and stop pulling on stale commands, communication loss, sensor faults or excessive load. The team planned to verify release and manual disengagement on a fixture. Cutting servo power alone might leave the gears and cable under tension.
 
-- [PJRC Teensy 4.1 전원·I/O 사양](https://www.pjrc.com/store/teensy41.html), [기본 I²C 핀](https://www.pjrc.com/teensy/td_libs_Wire.html)
-- [PCA9685 보드 핀 및 VCC/V+ 구분](https://learn.adafruit.com/16-channel-pwm-servo-driver/pinouts). 실제 보드의 실크와 극성은 별도 확인한다.
-- [TowerPro MG92B 제조사 사양](https://towerpro.com.tw/product/mg92b/)
-- [Robotiq TSF 사용자 가이드](https://blog.robotiq.com/hubfs/support-files/Tactile%20Sensors%20TSF_User%20Guide_V2.2.pdf), [Robotiq 공식 SDK](https://github.com/robotiq/robotiq-sdk)
-- [FSR 분압 측정 예제](https://learn.adafruit.com/force-sensitive-resistor-fsr/using-an-fsr), [이전에 검토한 FSR UX 402 Short Solder Tabs, 34-00143](https://www.devicemart.co.kr/goods/view?no=14430751). 현재 보유 센서의 모델명으로 확정되지 않았다.
-- [토션스프링 구매 후보 1](https://www.aliexpress.com/item/1005012520544391.html), [후보 2](https://www.aliexpress.com/item/1005012550993269.html). 최종 선정품이라는 의미는 아니다.
+## Test sequence proposed in Week 15
 
+1. Compare the original CAD, pin table and physical firmware with the Wokwi demonstration. The simulation showed separate inputs and servo motion. Its substitute board and wiring needed verification against the bench hardware.
+2. Trace the unpowered board. With servo power disconnected, check the controller, I²C device and both raw fingertip readings.
+3. With the cables detached, move one unloaded servo at a time and record its channel and direction. On a fixture, connect the cables and check the open position, first tension, friction and spring return.
+4. Calibrate both mounted sensors with known loads. Use synthetic targets to test the thumb alone, forefinger alone, both together, release, disconnected sensors and communication loss. Record the physical TSF stream separately on the PC.
+5. Apply the measured force and travel limits before connecting the live TSF stream. Log timestamps, targets, measured forces, servo commands and state for each channel. Evaluate steady-state error, peak excess, onset and release delays, and unintended response in the other finger.
 
-## Codex의 첫 작업
+These were planned tests at the time of the handoff. The [experiment guide](../experiments/README.md) describes the later protocol and analysis.
 
-이 문서를 먼저 읽고 현재 작업공간의 실제 파일과 대조해라. 첫 응답에는 (1) 확인된 핀 연결, (2) 실측이 필요한 연결과 프로브를 댈 두 지점, (3) 센서 2개를 모터 구동 없이 확인하는 최소 시험을 제시해라. 기존 소스가 있으면 보존하고, 실물에서 확인하지 않은 치수·핀·단위·성능을 확정하지 마라. 안전하게 진행할 수 있는 시뮬레이션, 로그 형식, 센서 판독 코드는 확인을 기다리는 동안에도 준비할 수 있다.
+## Materials and documentation
+
+The original handoff requested the Fusion 360 or STEP model, measured part dimensions, the Wokwi project previously named `fingertip-wokwi.zip` and sample TSF captures. Those materials were separate from these notes.
+
+The team preferred pin-to-pin wiring instructions and short English summaries for weekly reports. It wanted existing solder joints preserved and the BNO055 left unused. The broader course included AI applications, but no model or training dataset had been selected for force control.
+
+The first engineering review was to separate confirmed connections from assumptions, identify probe points for continuity checks and outline a two-sensor test with the motors disabled. The team could develop simulation, logging and acquisition code while awaiting measurements.
+
+## Design references
+
+- [PJRC Teensy 4.1 power and I/O](https://www.pjrc.com/store/teensy41.html) and [default I²C pins](https://www.pjrc.com/teensy/td_libs_Wire.html)
+- [Adafruit PCA9685 pinout and VCC / V+ rails](https://learn.adafruit.com/16-channel-pwm-servo-driver/pinouts)
+- [TowerPro MG92B specifications](https://towerpro.com.tw/product/mg92b/)
+- [Robotiq TSF User Guide v2.2](https://blog.robotiq.com/hubfs/support-files/Tactile%20Sensors%20TSF_User%20Guide_V2.2.pdf) and [Robotiq SDK](https://github.com/robotiq/robotiq-sdk)
+- [Adafruit FSR divider example](https://learn.adafruit.com/force-sensitive-resistor-fsr/using-an-fsr) and [candidate FSR UX 402 Short Solder Tabs, 34-00143](https://www.devicemart.co.kr/goods/view?no=14430751). The installed sensor model was unconfirmed.
+- [Torsion spring candidate 1](https://www.aliexpress.com/item/1005012520544391.html) and [candidate 2](https://www.aliexpress.com/item/1005012550993269.html)

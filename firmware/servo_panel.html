@@ -201,59 +201,6 @@
   const controlActive = 'Tracking TSF-85 force.';
   const controlStopped = 'Control stopped.';
   const controlReleased = 'Control stopped. Both motors released to PWM 205.';
-  // The panel API returns these messages in Korean. Translate them at the display boundary.
-  const apiMessageLabels = new Map([
-    ['추종 정지', controlStopped],
-    ['TSF 힘 추종 중', controlActive],
-    ['웨어러블 압력센서 신호가 끊겨 제어를 정지했습니다.', 'Control stopped because the wearable force signal was lost.'],
-    ['검지 압력센서(A0) 신호가 끊겨 제어를 정지했습니다.', 'Control stopped because the forefinger sensor (A0) disconnected.'],
-    ['엄지 압력센서(A1) 신호가 끊겨 제어를 정지했습니다.', 'Control stopped because the thumb sensor (A1) disconnected.'],
-    ['Uno에 목표값이 전달되지 않아 제어를 정지했습니다.', 'Control stopped because the force targets did not reach the Uno.'],
-    ['Uno가 서보 드라이버에 PWM 값을 쓰지 못했습니다.', 'The Uno could not write PWM values to the servo driver.'],
-    ['TSF-85 연결 중', 'Connecting to the TSF-85…'],
-    ['Keystone의 Robotiq SDK 또는 pyserial이 없습니다.', 'Keystone is missing the Robotiq SDK or pyserial.'],
-    ['TSF-85 스트림이 종료됐습니다. USB 연결 후 전체 초기화를 누르세요.', 'The TSF-85 stream ended. Connect USB and select Reconnect.'],
-    ['웨어러블 USB 포트를 찾을 수 없습니다.', 'The wearable USB port was not found.'],
-    ['웨어러블 연결 준비 중입니다. 잠시 후 다시 확인해 주세요.', 'The wearable is connecting. Check again in a moment.'],
-    ['웨어러블 PWM 해제 또는 새 압력 데이터 응답이 없습니다.', 'The wearable did not confirm PWM was disabled or send new force readings.'],
-    ['Uno 원본 펌웨어 백업 경로를 찾을 수 없습니다.', 'The original Uno firmware backup was not found.'],
-    ['Uno의 원본 펌웨어 복원에 실패했습니다. 백업을 보존했습니다.', 'Could not restore the original Uno firmware. The backup was saved.'],
-    ['Uno 원본 펌웨어 백업이 완전하지 않습니다.', 'The original Uno firmware backup is incomplete.'],
-    ['패널 세션이 종료됐습니다.', 'The control session has ended.'],
-    ['추종을 정지한 다음 TSF 영점을 잡아 주세요.', 'Stop control before zeroing the TSF-85.'],
-    ['TSF 핑거 데이터가 들어올 때 영점을 잡아 주세요.', 'Wait for TSF-85 sensor readings before zeroing.'],
-    ['패널이 종료됐습니다.', 'The control session has ended.'],
-    ['TSF 영점 보정 중 센서 수신이 끊겼습니다.', 'TSF-85 sensor readings stopped during zero calibration.'],
-    ['제어를 정지하고 웨어러블을 연결한 뒤 접촉 위치를 보정해 주세요.', 'Stop control and connect the wearable before calibrating contact positions.'],
-    ['Uno에서 보정 종료와 PWM 해제를 확인하지 못했습니다.', 'The Uno did not confirm that calibration was complete and PWM was disabled.'],
-    ['풀림 위치에서 웨어러블 압력 신호를 읽지 못했습니다.', 'The wearable sensor could not be read at the released position.'],
-    ['접촉 검사 중 웨어러블 압력 신호가 끊겼습니다.', 'The wearable force signal was lost during contact calibration.'],
-    ['접촉 검사 중 Uno 통신이 끊겼습니다.', 'Communication with the Uno was lost during contact calibration.'],
-    ['접촉 위치를 찾는 시간이 초과됐습니다.', 'Timed out while finding the contact position.'],
-    ['Uno 상태를 확인하고 추종을 다시 시작해 주세요.', 'Check the Uno connection and start control again.'],
-    ['웨어러블 압력 데이터가 들어올 때 시작해 주세요.', 'Wait for wearable sensor readings before starting control.'],
-    ['선택한 TSF 핑거의 연결과 영점을 확인해 주세요.', 'Check the selected TSF-85 sensor connections and zero calibration.'],
-    ['웨어러블 센서의 무부하 값을 읽으려면 잠시 기다려 주세요.', 'Waiting for unloaded force readings from the wearable.'],
-    ['웨어러블 센서를 풀림 위치에 두고 연결을 확인해 주세요.', 'Release the wearable and check its sensor connections.'],
-    ['웨어러블 압력 통신이 끊겼습니다.', 'The wearable force signal was lost.'],
-    ['Uno가 힘 추종 명령의 수신을 확인하지 못했습니다.', 'The Uno did not acknowledge the force control command.'],
-    ['TSF 핑거 수신이 끊겼습니다.', 'The TSF-85 sensor signal was lost.'],
-    ['Uno의 PWM 해제 응답이 없습니다.', 'The Uno did not confirm that PWM was disabled.'],
-    ['Uno의 추종 정지 응답을 기다리는 중입니다.', 'Waiting for the Uno to confirm that control has stopped.'],
-    ['Uno가 연결될 때까지 기다려 주세요.', 'Wait for the Uno to connect.'],
-    ['TSF 추종을 정지하고 Uno 상태를 확인해 주세요.', 'Stop control and check the Uno connection.'],
-    ['Uno가 위치 명령의 완료를 확인하지 못했습니다.', 'The Uno did not confirm that the position command completed.'],
-    ['로컬 주소로 열어 주세요.', 'Open the control panel using the local address.'],
-    ['페이지를 찾을 수 없습니다.', 'Page not found.'],
-    ['제어 패널을 새로고침해 주세요.', 'Reload the control panel.'],
-    ['추종 설정을 확인해 주세요.', 'Check the force control settings.'],
-    ['추종할 모터를 선택해 주세요.', 'Select a motor for force control.'],
-    ['TSF 핑거, counts/N, 웨어러블 출력 한계를 입력해 주세요.', 'Enter the TSF-85 sensor, counts per newton, and wearable force limit.'],
-    ['TSF 보정값과 웨어러블의 채널별 출력 한계를 확인해 주세요.', 'Check the TSF-85 calibration and the wearable force limit for each channel.'],
-    ['두 모터에는 서로 다른 TSF 핑거를 선택해 주세요.', 'Select a different TSF-85 sensor for each motor.'],
-    ['세션을 종료했습니다. 터미널의 펌웨어 복원 로그를 확인해 주세요.', 'The session ended. Check the firmware restoration log in the terminal.'],
-    ['지원하지 않는 위치 명령입니다.', 'Unsupported position command.'],
-  ]);
   const chart = document.querySelector('#pressure-chart');
   const context = chart.getContext('2d');
   const wearableForcePerCount = Number('__WEARABLE_FORCE_PER_COUNT__');
@@ -300,24 +247,20 @@
     return state.following ? state.follow_scale ?? 1 : wearableScale;
   }
 
-  function formatApiMessage(text) {
-    return (text ?? '').split(' · ').map(part => apiMessageLabels.get(part) ?? part).join(' · ');
-  }
-
   async function postCommand(path, options = {}) {
     const {headers, ...request} = options;
     const response = await fetch(path, {
       ...request, method: 'POST', headers: {...headers, 'X-Keystone-Control': token}
     });
     const result = await response.json();
-    if (response.status === 403 && result.error === '제어 패널을 새로고침해 주세요.') {
+    if (response.status === 403 && result.error === 'Reload the control panel.') {
       reloadingSession = true;
       render();
       renderPressure();
       location.reload();
       throw new Error('Reloading the panel. Press the button again when it is ready.');
     }
-    if (!response.ok) throw new Error(formatApiMessage(result.error));
+    if (!response.ok) throw new Error(result.error || 'The command failed.');
     return result;
   }
 
@@ -401,7 +344,7 @@
       state.follow_scale = result.follow_scale;
       state.follow_pulses = result.pulses;
       rememberFollowPwm(state);
-      const status = formatApiMessage(result.message);
+      const status = result.message;
       show(result.active ? status || controlActive : status || controlStopped,
         start !== result.active || (!start && Boolean(status) && status !== controlReleased));
     } catch (error) {
@@ -425,8 +368,8 @@
       const {gello, wearable, tsf, mujoco} = result;
       const issues = [
         !gello.port && 'GELLO disconnected',
-        !wearable.stream && (formatApiMessage(wearable.error) || 'Waiting for wearable sensor data'),
-        tsf && !tsf.fingers.length && (formatApiMessage(tsf.error) || 'Waiting for TSF-85 sensor data'),
+        !wearable.stream && (wearable.error || 'Waiting for wearable sensor data'),
+        tsf && !tsf.fingers.length && (tsf.error || 'Waiting for TSF-85 sensor data'),
         mujoco && !mujoco.stream && (mujoco.error || 'Waiting for MuJoCo force data'),
       ].filter(Boolean);
       show(issues.length ? issues.join(' · ') : 'Connection check complete.', issues.length > 0);
@@ -696,7 +639,7 @@
         state = next;
         if (state.following) rememberFollowPwm(state);
         if (followEnded) {
-          const status = formatApiMessage(state.follow_message);
+          const status = state.follow_message;
           if (status === controlReleased) lastFollowPwm.fill(null);
           show(status || controlStopped, Boolean(status) && status !== controlStopped && status !== controlReleased);
         }

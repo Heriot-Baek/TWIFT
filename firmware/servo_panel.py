@@ -34,12 +34,14 @@ FOLLOW_LINE = re.compile(
 )
 CONTACT_LINE = re.compile(r"CONTACT,([0-9]{1,3}),([0-9]{1,3}),([0-9]{1,4}),([0-9]{1,4})")
 FOLLOW_ERROR = re.compile(r"(?:ERR |RESULT FOLLOW_)")
+CONTROL_STOPPED = "Control stopped."
+TSF_CONNECTING = "Connecting to the TSF-85…"
 FOLLOW_ERRORS = {
-    "RESULT FOLLOW_SENSOR_LOST": "웨어러블 압력센서 신호가 끊겨 제어를 정지했습니다.",
-    "RESULT FOLLOW_SENSOR_LOST A0": "검지 압력센서(A0) 신호가 끊겨 제어를 정지했습니다.",
-    "RESULT FOLLOW_SENSOR_LOST A1": "엄지 압력센서(A1) 신호가 끊겨 제어를 정지했습니다.",
-    "RESULT FOLLOW_LINK_LOST": "Uno에 목표값이 전달되지 않아 제어를 정지했습니다.",
-    "ERR PWM_WRITE": "Uno가 서보 드라이버에 PWM 값을 쓰지 못했습니다.",
+    "RESULT FOLLOW_SENSOR_LOST": "Control stopped because the wearable force signal was lost.",
+    "RESULT FOLLOW_SENSOR_LOST A0": "Control stopped because the forefinger sensor (A0) disconnected.",
+    "RESULT FOLLOW_SENSOR_LOST A1": "Control stopped because the thumb sensor (A1) disconnected.",
+    "RESULT FOLLOW_LINK_LOST": "Control stopped because the force targets did not reach the Uno.",
+    "ERR PWM_WRITE": "The Uno could not write PWM values to the servo driver.",
 }
 GELLO_LINK = Path("/dev/serial/by-id/usb-ROBOTIS_OpenRB-150_D5C0B6CC50304A46462E3120FF0D1335-if00")
 UNO_LINK = Path("/dev/serial/by-id/usb-Arduino__www.arduino.cc__0043_75834353430351409111-if00")
@@ -142,13 +144,13 @@ class ServoSession:
 
     def connect_tsf(self, link):
         with self.changed:
-            self.tsf_message = "TSF-85 연결 중"
+            self.tsf_message = TSF_CONNECTING
         try:
             toolchain = PROJECT / ".toolchain"
             sdk = toolchain / "robotiq-sdk/tsf/sensor_quickstart"
             deps = toolchain / "tsf-python"
             if not (sdk / "protocol.py").is_file() or not (deps / "serial").is_dir():
-                raise RuntimeError("Keystone의 Robotiq SDK 또는 pyserial이 없습니다.")
+                raise RuntimeError("Keystone is missing the Robotiq SDK or pyserial.")
             device = link.resolve(strict=True)
             self.tsf_process = subprocess.Popen([
                 "docker", "run", "--rm", "--name", self.tsf_container,
@@ -192,7 +194,7 @@ class ServoSession:
                         self.changed.notify_all()
         with self.changed:
             if process is self.tsf_process:
-                self.tsf_message = "TSF-85 스트림이 종료됐습니다. USB 연결 후 전체 초기화를 누르세요."
+                self.tsf_message = "The TSF-85 stream ended. Check the USB connection and select Reconnect."
             self.changed.notify_all()
 
     def connect_mujoco(self):
@@ -448,11 +450,11 @@ class ServoSession:
     def recheck_uno(self):
         process = self.process
         if not self.usb_port(UNO_LINK):
-            raise RuntimeError("웨어러블 USB 포트를 찾을 수 없습니다.")
+            raise RuntimeError("The wearable USB port was not found.")
         if process is not None and process.poll() is None:
             with self.changed:
                 if not self.changed.wait_for(lambda: self.ready or process.poll() is not None, timeout=3):
-                    raise RuntimeError("웨어러블 연결 준비 중입니다. 잠시 후 다시 확인해 주세요.")
+                    raise RuntimeError("The wearable is connecting. Check again in a moment.")
                 if self.ready:
                     started = time.monotonic()
                     self.events.clear()
@@ -464,25 +466,25 @@ class ServoSession:
                             self.follow_fault = False
                             return
                     if process.poll() is None and self.ready:
-                        raise RuntimeError("웨어러블 PWM 해제 또는 새 압력 데이터 응답이 없습니다.")
+                        raise RuntimeError("The wearable did not confirm PWM shutdown or provide fresh sensor readings.")
             process.wait(timeout=6)
         if process is not None and process.returncode and not self.uno_restored:
             if process.returncode == 3 and self.uno_backup is None:
-                raise RuntimeError("Uno 원본 펌웨어 백업 경로를 찾을 수 없습니다.")
+                raise RuntimeError("The original Uno firmware backup was not found.")
             if self.uno_backup is not None and (self.uno_backup / "flash-before.bin").is_file():
                 recovery = subprocess.run(
                     [str(FIRMWARE / "servo_check.sh"), "--restore-panel", str(self.uno_backup)], timeout=30,
                 )
                 if recovery.returncode:
-                    raise RuntimeError("Uno의 원본 펌웨어 복원에 실패했습니다. 백업을 보존했습니다.")
+                    raise RuntimeError("Could not restore the original Uno firmware. The backup was saved.")
             elif process.returncode == 3:
-                raise RuntimeError("Uno 원본 펌웨어 백업이 완전하지 않습니다.")
+                raise RuntimeError("The original Uno firmware backup is incomplete.")
         self.connect_uno()
 
     def reset_connections(self):
         with self.command_lock:
             if self.closed:
-                raise RuntimeError("패널 세션이 종료됐습니다.")
+                raise RuntimeError("The control session has ended.")
             with self.changed:
                 self.resetting = True
                 self.device_errors.clear()
@@ -506,7 +508,7 @@ class ServoSession:
                         self.changed.wait_for(lambda: self.mujoco_message != "Starting MuJoCo…", timeout=3)
                     elif not self.demo:
                         self.changed.wait_for(
-                            lambda: self.tsf_message != "TSF-85 연결 중"
+                            lambda: self.tsf_message != TSF_CONNECTING
                             or any(self.tsf_frames),
                             timeout=2.5,
                         )
@@ -552,13 +554,13 @@ class ServoSession:
             if self.mode != "tsf":
                 raise RuntimeError("TSF-85 zero calibration is only available in TSF-85 mode.")
             if self.follow_stop is not None:
-                raise RuntimeError("추종을 정지한 다음 TSF 영점을 잡아 주세요.")
+                raise RuntimeError("Stop control before zeroing the TSF-85.")
             start = time.monotonic()
             if not any(finger["connected"] for finger in self.tsf_loads(start)):
-                raise RuntimeError("TSF 핑거 데이터가 들어올 때 영점을 잡아 주세요.")
+                raise RuntimeError("Wait for TSF-85 sensor readings before zeroing.")
             self.changed.wait_for(lambda: self.closed, timeout=TSF_ZERO_SECONDS)
             if self.closed:
-                raise RuntimeError("패널이 종료됐습니다.")
+                raise RuntimeError("The control session has ended.")
             now = time.monotonic()
             baselines = [None, None]
             noise = [0, 0]
@@ -572,7 +574,7 @@ class ServoSession:
                 noise[finger] = round(max(self.tsf_counts(frame, baseline) for frame in recent) * TSF_NOISE_MARGIN)
                 baselines[finger] = baseline
             if all(value is None for value in baselines):
-                raise RuntimeError("TSF 영점 보정 중 센서 수신이 끊겼습니다.")
+                raise RuntimeError("TSF-85 sensor readings stopped during zero calibration.")
             previous_zeros = self.tsf_zero
             self.chart_epoch = secrets.token_hex(8)
             self.tsf_zero = baselines
@@ -587,7 +589,7 @@ class ServoSession:
     def calibrate_contact(self):
         with self.command_lock, self.changed:
             if not self.ready or self.closed or self.follow_stop is not None or self.follow_fault or self.demo:
-                raise RuntimeError("제어를 정지하고 웨어러블을 연결한 뒤 접촉 위치를 보정해 주세요.")
+                raise RuntimeError("Stop control and connect the wearable before calibrating contact positions.")
             self.contact_pulses = [None, None]
             self.contact_baselines = None
             self.calibrating_contact = True
@@ -603,13 +605,13 @@ class ServoSession:
                 error = next((line for line in self.events if line.startswith("ERR ")), None)
                 if not completed or "OK OFF" not in self.events or (error is None and self.contact_baselines is None):
                     self.follow_fault = True
-                    raise RuntimeError("Uno에서 보정 종료와 PWM 해제를 확인하지 못했습니다.")
+                    raise RuntimeError("The Uno did not confirm that calibration was complete and PWM was disabled.")
                 if error:
                     raise RuntimeError({
-                        "ERR CONTACT_BASELINE": "풀림 위치에서 웨어러블 압력 신호를 읽지 못했습니다.",
-                        "ERR CONTACT_SENSOR_LOST": "접촉 검사 중 웨어러블 압력 신호가 끊겼습니다.",
-                        "ERR CONTACT_LINK_LOST": "접촉 검사 중 Uno 통신이 끊겼습니다.",
-                        "ERR CONTACT_TIMEOUT": "접촉 위치를 찾는 시간이 초과됐습니다.",
+                        "ERR CONTACT_BASELINE": "Could not read the wearable sensor with the motor released.",
+                        "ERR CONTACT_SENSOR_LOST": "The wearable force signal was lost during contact calibration.",
+                        "ERR CONTACT_LINK_LOST": "Communication with the Uno was lost during contact calibration.",
+                        "ERR CONTACT_TIMEOUT": "Timed out while finding the contact position.",
                     }.get(error, error))
                 self.last = [205, 205]
                 return {"contact_pulses": self.contact_pulses.copy(), "baselines": self.contact_baselines.copy()}
@@ -619,10 +621,10 @@ class ServoSession:
     def start_follow(self, settings, wearable_scale=1.0):
         with self.command_lock, self.changed:
             if not self.ready or self.closed or self.follow_stop is not None or self.follow_fault:
-                raise RuntimeError("Uno 상태를 확인하고 추종을 다시 시작해 주세요.")
+                raise RuntimeError("Check the Uno connection and start control again.")
             now = time.monotonic()
             if not self.demo and (self.process.poll() is not None or not self.pressure or now - self.pressure[-1][0] >= SAMPLE_STALE):
-                raise RuntimeError("웨어러블 압력 데이터가 들어올 때 시작해 주세요.")
+                raise RuntimeError("Wait for wearable sensor readings before starting control.")
             history = self.mujoco_history if self.mode == "mujoco" else self.tsf_history
             if self.mode == "mujoco":
                 self.reset_mujoco_trial()
@@ -636,13 +638,13 @@ class ServoSession:
             else:
                 loads = self.tsf_loads(now)
                 if any(loads[finger]["counts"] is None for finger, _, _ in settings.values()):
-                    raise RuntimeError("선택한 TSF 핑거의 연결과 영점을 확인해 주세요.")
+                    raise RuntimeError("Check the selected TSF-85 sensor connections and zero calibration.")
             samples = [sample[1:] for sample in self.pressure if now - sample[0] < 0.4]
             if len(samples) < 3:
-                raise RuntimeError("웨어러블 센서의 무부하 값을 읽으려면 잠시 기다려 주세요.")
+                raise RuntimeError("Wait for the wearable to collect baseline readings.")
             zeros = self.contact_baselines or [round(sum(channel) / len(samples)) for channel in zip(*samples)]
             if any(zeros[PWM_CHANNELS[channel]] < 3 or zeros[PWM_CHANNELS[channel]] + MOUNTED_PEAKS[channel] > 1023 for channel in settings):
-                raise RuntimeError("웨어러블 센서를 풀림 위치에 두고 연결을 확인해 주세요.")
+                raise RuntimeError("Release the wearable and check its sensor connections.")
             simulated = self.mode == "mujoco"
             routes = {}
             for channel, name in enumerate(FINGERS):
@@ -662,7 +664,7 @@ class ServoSession:
             self.follow_stop = Event()
             self.follow_trace.clear()
             self.follow_scale = wearable_scale
-            self.follow_message = "Tracking MuJoCo force." if self.mode == "mujoco" else "TSF 힘 추종 중"
+            self.follow_message = "Tracking MuJoCo force." if self.mode == "mujoco" else "Tracking TSF-85 force."
             self.follow_targets = [None, None]
             self.follow_inputs = [None, None]
             self.follow_pulses = [None, None]
@@ -672,7 +674,7 @@ class ServoSession:
             Thread(target=self.follow, args=(routes, zeros, self.follow_stop), daemon=True).start()
 
     def follow(self, routes, zeros, stop):
-        status = "추종 정지"
+        status = CONTROL_STOPPED
         command_sent = False
         began = time.monotonic()
         sent_at = began
@@ -694,13 +696,13 @@ class ServoSession:
                         break
                     now = time.monotonic()
                     if not self.ready or self.closed or not self.pressure or now - self.pressure[-1][0] >= SAMPLE_STALE:
-                        raise RuntimeError("웨어러블 압력 통신이 끊겼습니다.")
+                        raise RuntimeError("The wearable force signal was lost.")
                     if self.follow_error or (not self.demo and now - began >= 0.55 and not self.follow_ack):
                         raise RuntimeError(FOLLOW_ERRORS.get(self.follow_error, self.follow_error)
-                                           or "Uno가 힘 추종 명령의 수신을 확인하지 못했습니다.")
+                                           or "The Uno did not acknowledge the force control command.")
                     for channel, pin, samples, units, raw_limit, ceiling in channels:
                         if not samples or now - samples[-1][0] >= SAMPLE_STALE:
-                            raise RuntimeError("The MuJoCo force stream was lost." if simulated else "TSF 핑거 수신이 끊겼습니다.")
+                            raise RuntimeError("The MuJoCo force stream was lost." if simulated else "The TSF-85 sensor signal was lost.")
                         sample = samples[-1][1]
                         if sample == last_samples[channel]:
                             continue
@@ -731,12 +733,12 @@ class ServoSession:
                         self.process.stdin.write("off\n")
                         self.process.stdin.flush()
                         if not self.changed.wait_for(lambda: "OK OFF" in self.events or not self.ready, timeout=1.0) or "OK OFF" not in self.events:
-                            raise RuntimeError("Uno의 PWM 해제 응답이 없습니다.")
+                            raise RuntimeError("The Uno did not confirm that PWM was disabled.")
                     except (OSError, RuntimeError) as error:
                         self.follow_fault = True
                         status += f" · {error}"
-                if self.trial and (not self.releasing or status != "추종 정지"):
-                    self.trial.finish(status if status != "추종 정지" else "session_ended_without_release")
+                if self.trial and (not self.releasing or status != CONTROL_STOPPED):
+                    self.trial.finish(status if status != CONTROL_STOPPED else "session_ended_without_release")
                 self.follow_message = status
                 self.follow_stop = None
                 self.follow_targets = [None, None]
@@ -750,7 +752,7 @@ class ServoSession:
                 self.follow_stop.set()
                 self.changed.notify_all()
                 if not self.changed.wait_for(lambda: self.follow_stop is None, timeout=2.0):
-                    raise RuntimeError("Uno의 추종 정지 응답을 기다리는 중입니다.")
+                    raise RuntimeError("Waiting for the Uno to confirm that control has stopped.")
 
     def stop_and_release(self):
         with self.command_lock:
@@ -848,7 +850,7 @@ class ServoSession:
                     self.events.append(line)
                     if line.startswith("Uno backup: "):
                         self.uno_backup = Path(line.removeprefix("Uno backup: "))
-                    elif line == "Uno의 기존 프로그램을 복원하고 검증했습니다.":
+                    elif line == "Original Uno firmware restored and verified.":
                         self.uno_restored = True
                     if line.startswith("READY:"):
                         self.ready = True
@@ -922,9 +924,9 @@ class ServoSession:
         with self.command_lock:
             with self.changed:
                 if not self.ready or self.closed:
-                    raise RuntimeError("Uno가 연결될 때까지 기다려 주세요.")
+                    raise RuntimeError("Wait for the Uno to connect.")
                 if self.follow_stop is not None or self.follow_fault:
-                    raise RuntimeError("TSF 추종을 정지하고 Uno 상태를 확인해 주세요.")
+                    raise RuntimeError("Stop control and check the Uno connection.")
                 if not self.demo:
                     self.events.clear()
                     self.process.stdin.write(command + "\n")
@@ -938,7 +940,7 @@ class ServoSession:
                         timeout=7.0,
                     )
                     if not settled or ack not in self.events or "OK OFF" not in self.events:
-                        raise RuntimeError("Uno가 위치 명령의 완료를 확인하지 못했습니다.")
+                        raise RuntimeError("The Uno did not confirm completion of the position command.")
                 self.last[channel] = pulse
         return self.state()
 
@@ -994,7 +996,7 @@ def make_handler(session, token, port):
 
         def do_GET(self):
             if self.headers.get("Host") != local:
-                self.json(403, {"error": "로컬 주소로 열어 주세요."})
+                self.json(403, {"error": "Open the control panel using the local address."})
             elif self.path == "/":
                 page = (
                     page_path.read_text(encoding="utf-8").replace("__KEYSTONE_TOKEN__", token)
@@ -1015,7 +1017,7 @@ def make_handler(session, token, port):
             elif self.path == "/api/devices":
                 self.json(200, session.device_status())
             else:
-                self.json(404, {"error": "페이지를 찾을 수 없습니다."})
+                self.json(404, {"error": "Page not found."})
 
         def do_POST(self):
             if (
@@ -1023,7 +1025,7 @@ def make_handler(session, token, port):
                 or self.headers.get("Origin") != f"http://{local}"
                 or self.headers.get("X-Keystone-Control") != token
             ):
-                self.json(403, {"error": "제어 패널을 새로고침해 주세요."})
+                self.json(403, {"error": "Reload the control panel."})
                 return
             if self.path == "/api/reset":
                 try:
@@ -1054,7 +1056,7 @@ def make_handler(session, token, port):
                     else:
                         length = int(self.headers.get("Content-Length", "0"))
                         if not 0 < length <= 512:
-                            raise ValueError("추종 설정을 확인해 주세요.")
+                            raise ValueError("Check the force control settings.")
                         settings = json.loads(self.rfile.read(length))
                         wearable_scale = 1.0
                         if isinstance(settings, dict) and "channels" in settings:
@@ -1066,12 +1068,12 @@ def make_handler(session, token, port):
                         if force_per_count <= 0 or not math.isfinite(1023 * force_per_count):
                             raise ValueError("The wearable scale is outside the supported numeric range.")
                         if not isinstance(settings, dict) or not settings or not settings.keys() <= {"0", "1"}:
-                            raise ValueError("추종할 모터를 선택해 주세요.")
+                            raise ValueError("Select a motor for force control.")
                         channels = {}
                         for key, values in settings.items():
                             channel = int(key)
                             if not isinstance(values, list) or len(values) != 3:
-                                raise ValueError("TSF 핑거, counts/N, 웨어러블 출력 한계를 입력해 주세요.")
+                                raise ValueError("Enter the TSF-85 sensor, counts per newton, and wearable force limit.")
                             finger, counts, wearable_limit = values
                             if counts is None:
                                 counts = 1 / TSF_FORCE_PER_COUNT
@@ -1081,10 +1083,10 @@ def make_handler(session, token, port):
                                 or type(wearable_limit) not in (int, float)
                                 or not 0.01 <= wearable_limit <= round(MOUNTED_PEAKS[channel] * WEARABLE_FORCE_PER_COUNT, 2)
                             ):
-                                raise ValueError("TSF 보정값과 웨어러블의 채널별 출력 한계를 확인해 주세요.")
+                                raise ValueError("Check the TSF-85 calibration and the wearable force limit for each channel.")
                             channels[channel] = (finger, counts, wearable_limit)
                         if len({values[0] for values in channels.values()}) != len(channels):
-                            raise ValueError("두 모터에는 서로 다른 TSF 핑거를 선택해 주세요.")
+                            raise ValueError("Select a different TSF-85 sensor for each motor.")
                         session.start_follow(channels, wearable_scale)
                     self.json(200, session.tsf_state())
                 except (OSError, RuntimeError) as error:
@@ -1099,14 +1101,14 @@ def make_handler(session, token, port):
                     self.json(503, {"error": str(error)})
                     return
                 if status:
-                    self.json(500, {"error": "세션을 종료했습니다. 터미널의 펌웨어 복원 로그를 확인해 주세요."})
+                    self.json(500, {"error": "The session ended. Check the terminal for firmware recovery errors."})
                 else:
                     self.json(200, session.state())
                 Thread(target=self.server.shutdown, daemon=True).start()
                 return
             match = re.fullmatch(r"/api/position/([01])/(205|410)", self.path)
             if not match:
-                self.json(404, {"error": "지원하지 않는 위치 명령입니다."})
+                self.json(404, {"error": "Unsupported position command."})
                 return
             try:
                 self.json(200, session.position(int(match[1]), int(match[2])))
@@ -1146,13 +1148,13 @@ def stop_panel(port):
     try:
         state = existing_panel(port, stopping=True)
     except ConnectionRefusedError:
-        print(f"포트 {port}에 실행 중인 패널이 없습니다.")
+        print(f"No panel is running on port {port}.")
         return 0
     if state is None:
-        print(f"포트 {port}에서 Keystone 패널을 확인할 수 없어 종료 요청을 보내지 않았습니다.", file=sys.stderr)
+        print(f"Could not identify a Keystone panel on port {port}. No shutdown request was sent.", file=sys.stderr)
         return 1
     if state.get("resetting") or state.get("calibrating_contact") or state.get("releasing"):
-        print("재연결, 보정 또는 모터 해제가 끝나면 다시 실행하세요.", file=sys.stderr)
+        print("Wait for reconnection, calibration, or motor release to finish, then try again.", file=sys.stderr)
         return 1
 
     def request(path, token=None):
@@ -1167,15 +1169,15 @@ def stop_panel(port):
             with client.getresponse() as response:
                 body = response.read(65536)
                 if response.status != 200:
-                    raise RuntimeError(f"HTTP {response.status} · 실행 터미널의 장치 및 펌웨어 복원 로그를 확인하세요.")
+                    raise RuntimeError(f"HTTP {response.status}. Check the panel terminal for device and firmware recovery errors.")
                 if token is None:
                     match = re.search(rb'<meta name="keystone-control" content="([\w-]+)"', body)
                     if not match:
-                        raise RuntimeError("제어 패널의 세션 정보를 확인할 수 없습니다.")
+                        raise RuntimeError("Could not verify the control panel session.")
                     return match[1].decode("ascii")
                 data = json.loads(body)
                 if not isinstance(data, dict):
-                    raise RuntimeError("제어 패널 응답을 확인할 수 없습니다.")
+                    raise RuntimeError("Invalid response from the control panel.")
                 return data
         finally:
             client.close()
@@ -1185,10 +1187,10 @@ def stop_panel(port):
         if state["following"]:
             result = request("/api/tsf/stop", token)
             if result.get("active") is not False or result.get("last") != [205, 205]:
-                raise RuntimeError("두 모터의 PWM 205 해제 응답을 확인할 수 없습니다.")
-        print("패널 종료 및 장치 정리가 끝날 때까지 기다립니다.", flush=True)
+                raise RuntimeError("Could not confirm that both motors returned to PWM 205.")
+        print("Waiting for the panel to shut down and release the devices…", flush=True)
         if request("/api/stop", token).get("connection") != "closed":
-            raise RuntimeError("종료 응답을 확인할 수 없습니다.")
+            raise RuntimeError("The panel did not confirm shutdown.")
         # The HTTP response precedes server.shutdown(). Wait before a shell restart.
         deadline = time.monotonic() + 5
         while time.monotonic() < deadline:
@@ -1196,12 +1198,12 @@ def stop_panel(port):
                 with socket.create_connection(("127.0.0.1", port), timeout=0.5):
                     pass
             except ConnectionRefusedError:
-                print(f"Keystone 패널이 종료됐습니다. 포트 {port} 해제를 확인했습니다.")
+                print(f"Keystone panel closed. Port {port} is free.")
                 return 0
             time.sleep(0.1)
-        raise RuntimeError(f"포트 {port} 해제를 확인할 수 없습니다.")
+        raise RuntimeError(f"Could not confirm that port {port} is free.")
     except (OSError, HTTPException, ValueError, RuntimeError, RecursionError) as error:
-        print(f"정상 종료를 확인하지 못했습니다. {error}", file=sys.stderr)
+        print(f"Could not verify a clean shutdown. {error}", file=sys.stderr)
         return 1
 
 
@@ -1222,20 +1224,20 @@ def main():
             raise
         state = existing_panel(args.port)
         if state is None:
-            print(f"포트 {args.port}이 사용 중이며 Keystone 패널을 확인할 수 없습니다. "
-                  f"잠시 후 다시 실행하거나 ss -lntp 'sport = :{args.port}'로 확인하세요.", file=sys.stderr)
+            print(f"Port {args.port} is in use by an unidentified service. "
+                  f"Try again later or check the port with ss -lntp 'sport = :{args.port}'.", file=sys.stderr)
             return 1
         mode = "MuJoCo" if state["mode"] == "mujoco" else "TSF-85"
-        kind = "데모" if state["demo"] else "실험"
-        print(f"Keystone {kind} 패널이 이미 실행 중입니다 ({mode}).")
+        kind = "demo" if state["demo"] else "hardware"
+        print(f"The Keystone {kind} panel is already running ({mode}).")
         print(f"http://127.0.0.1:{args.port}/")
         if state["demo"] != args.demo:
-            print("요청한 실행 방식으로 전환하려면 기존 패널을 Exit로 종료한 뒤 다시 실행하세요.", file=sys.stderr)
+            print("Select Exit in the existing panel, then run the command again to switch modes.", file=sys.stderr)
             return 1
         if state["connection"] == "closed" or state.get("source_error"):
-            print("USB 연결을 확인하고 기존 패널에서 Reconnect를 누르세요.")
+            print("Check the USB connections and select Reconnect in the existing panel.")
         elif state["connection"] == "starting":
-            print("웨어러블 연결을 준비 중입니다.")
+            print("Connecting to the wearable…")
         return 0
     with server:
         session = ServoSession(args.demo, args.tsf_port, args.mode)

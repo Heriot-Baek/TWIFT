@@ -1,85 +1,138 @@
-# Keystone 최종 실험 지침
+[← Keystone](../README.md) · [Technical report](paper.md) · [Trial ledger](results/attempts.csv)
 
-이 실험의 단위는 **Start Control에서 Stop Control까지 한 회**입니다. 동일한 마네킹, 와이어 장력, 센서 위치, 서보 전원, 실험자와 피드백 배율을 유지합니다. 각 모드에서 본 실험 10회씩 총 20회를 계획했습니다. 각 5회 뒤에는 1분 쉬고, 각 회 사이에는 힘이 영점 부근으로 돌아왔는지 확인합니다. 시작 전 연습은 본 실험 범위 밖에서만 합니다.
+# Force tracking experiments
 
-## 공통 준비
+One trial runs from **Start Control** to **Stop Control**. The Uno records both fingers every 20 ms. The TSF-85 task tests how each finger responds to a known sequence of manual presses. The MuJoCo task tests force tracking during a GELLO-operated cup lift.
 
-1. [실행 안내](../README.md)에 따라 패널을 열고 모드를 선택합니다. **Feedback divisor = 3**으로 고정합니다. 모드를 바꿀 때는 정지한 뒤 전환합니다.
-2. 서보를 풀고 TSF-85와 컵에 하중이 없는 상태에서 **Calibrate**를 누릅니다. 양쪽 접촉 위치가 모두 기록되어야 합니다. 모드 변경, 재연결, 기구 재장착 뒤에는 다시 보정합니다. 반복 중 접촉 위치 자동 갱신은 유지합니다.
-3. **Trial cues**를 체크하면 제어 시작과 동시에 브라우저에 남은 시간과 동작이 표시됩니다. 안내는 브라우저에서만 작동하며 모터를 직접 구동하거나 타이머가 끝날 때 자동 종료하지 않습니다. 새로고침하지 않고 **Stop Control**로 종료합니다.
-4. 첫 본 실험과 마지막 본 실험의 ID를 기록합니다. 그래프 아래에 Recording 또는 Last trial과 함께 표시됩니다. 시작·정지 키를 쓸 때는 브라우저에 포커스를 둡니다. MuJoCo 창의 Space는 GELLO 추종을 일시 정지합니다.
+**Current dataset** · The [six recordings](raw/) from 17 December 2026 include three attempts per mode. Four passed the technical checks. Two contain out-of-range sensor readings and remain available for [diagnosis](diagnostics/session_qc.csv). The planned study of 10 trials per mode is still pending.
 
-## A. TSF-85 힘 추종 · 10회
+## Inspect the recordings
 
-각 회 17초 동안 패널의 **점선**을 보고 지정한 패드당 약 **3 N**을 유지합니다. 목표 범위는 2.7–3.3 N이며 범위를 벗어난 시도도 보존합니다. 손으로 누르는 입력이므로 오차 분석에는 Uno가 실제로 받은 목표를 씁니다. 두 패드는 TSF Thumb과 TSF Forefinger 범례로 구분합니다.
-
-| 경과 시간 | 실물 TSF-85 입력 |
-| --- | --- |
-| 0–2초 | 양쪽 무부하 |
-| 2–5초 | 엄지만 3 N |
-| 5–7초 | 양쪽 해제 |
-| 7–10초 | 검지만 3 N |
-| 10–12초 | 양쪽 해제 |
-| 12–15초 | 양쪽 각각 3 N |
-| 15–17초 | 양쪽 해제 후 Stop Control |
-
-한쪽만 눌렀을 때 반대 손가락에 나타나는 힘, 힘이 올라갈 때와 풀릴 때의 지연, 추종 오차를 평가합니다. 접촉판과 FSR 조립 상태, 초기 영점 및 위치가 바뀌었다면 실험 메모에 남깁니다.
-
-## B. MuJoCo 종이컵 들기 · GELLO로 10회
-
-1. MuJoCo 모드에서 그리퍼를 열고 같은 시작 자세에 둡니다. 매회 **Start Control**을 누르면 컵과 가상 로봇이 저장된 초기 상태로 돌아갑니다. 새 장면의 힘 데이터를 받은 뒤 기록과 타이머가 시작되고 가상 로봇은 다시 GELLO를 따라갑니다. 초기화에 실패하면 제어가 시작되지 않습니다.
-2. 기록이 시작되면 GELLO로 접근해 컵을 집고 수직으로 들어 올립니다. 한 회에 한 번만 파지합니다. 양쪽 패드가 각각 0.05 N을 초과하고 컵의 위쪽 축과 월드 수직축의 내적이 0.8을 넘으며, 받침대에서 8 cm 이상 올라간 상태가 시뮬레이션 시간 0.5초간 이어지면 성공입니다.
-3. 성공·찌그러짐·낙하가 표시되면 0.5초 정도 기다린 후 **Stop Control**을 누릅니다. 30초가 되면 판정이 없어도 정지합니다. 시도 중에는 R을 누르지 않습니다. 창을 닫거나 제어 세션을 종료하지 않습니다.
-4. 컵 벽이 안쪽으로 4 mm 이상 60 ms 연속 변형되면 `crushed`, 받침대 아래로 벗어나거나 낮은 곳에서 크게 기울면 `dropped`입니다. 끝까지 판정이 없으면 `incomplete`로 집계합니다. 세 경우 모두 성공률의 분모에 남깁니다. 시간 제한은 실험자가 지키고 `duration_ms`에서 확인합니다.
-
-두 실험의 과제와 입력 파형이 다릅니다. 두 모드의 통계를 각각 기술하고 A와 B의 차이를 센서 자체의 성능 차이로 해석하지 않습니다. 한 마네킹과 한 실험자의 반복 측정입니다.
-
-## 분석 실행
+From the project root, rebuild the tables and tracking figures with Python 3.10+, NumPy and Matplotlib. This step requires no hardware.
 
 ```bash
-cd ~/Keystone
 python3 -B experiments/analyze.py
 ```
 
-기본 분석은 `raw/` 아래의 모든 기록을 대상으로 결과 표를 다시 만듭니다. 연습이나 이후 시도가 섞였다면 `--first 첫_본실험_ID --last 마지막_본실험_ID`로 양 끝을 포함한 구간을 선택합니다. ID는 폴더명 전체입니다. `--no-figures`는 CSV만 생성합니다. 표본 간격 오류와 중단 등 기술적 실패의 사유와 횟수를 보고합니다. 과제 실패를 기술적 오류로 바꾸거나 좋은 시도만 골라내지 않습니다.
-
-| 경로 | 내용 |
-| --- | --- |
-| `raw/<ID>/metadata.json` | 시작·종료 시각, 상태, 모드, 과제, 배율, 영점, 초기 접촉 PWM, 신호 경로, 펌웨어 소스 SHA-256, 누락 행 수 |
-| `raw/<ID>/samples.csv` | 브라우저 표시 주기와 독립적인 Uno 50 Hz 프레임 |
-| [results/attempts.csv](results/attempts.csv) | 시도당 한 행. 제외 사유, 시간, 시뮬레이션 과제 판정, 컵의 최고 높이 |
-| [results/per_trial.csv](results/per_trial.csv) | 시도 및 손가락별 추종 오차, 지연, 포화율, 비활성 손가락 힘 |
-| [results/summary.csv](results/summary.csv) | 모드·과제·배율·ADC 환산 계수·제어기 해시·손가락별 반복 수, 평균과 표본 표준편차 |
-| `figures/tracking_<ID>.png`, `.pdf` | 유효한 회차별 목표와 웨어러블 측정 곡선 |
-| [benchmarks/](benchmarks/) | 본 실험과 분리한 수신 시험, 모델 비교, 스크립트 기반 시뮬레이션 |
-
-**단위와 시간.** `elapsed_ms`는 첫 Uno 표본부터의 시간이고 `uno_ms`는 보드 시계입니다. `host_ms`는 PC에서 기록을 시작한 뒤 프레임을 받은 시간입니다. `sim_time_s`는 시뮬레이터 내부 시계입니다. `cup_height_m`는 받침대 기준 높이입니다. 같은 시각으로 간주해 서로 빼지 않습니다.
-
-**힘.** 두 접두사 `thumb_`, `forefinger_`에 동일한 열이 붙습니다. `source_n`은 PC가 Uno 표본을 받을 때의 최신 입력이며 `source_age_ms`는 입력 수신 후 경과 시간입니다. 입력을 배율 D로 나누고 손가락별 상한을 적용한 뒤 정수화합니다. `target_adc`는 Uno가 보낸 명령의 반향입니다. 영점 대비 3 count 이하와 비활성 코드 1024는 목표 0으로 처리합니다. `target_n`은 이 유효 목표이고 `measured_n`은 영점을 뺀 부호 있는 FSR 추정값입니다. `pwm`과 `contact_pwm`은 각각 위치 명령과 추정 접촉 위치입니다. `saturated`는 최신 입력을 D로 나눈 값이 해당 채널 상한을 넘었는지를 뜻합니다.
-
-웨어러블의 1 count는 프로젝트 가정에 따라 3 × 9.80665 / 800 ≈ 0.036775 N입니다. D=3이고 TSF가 3 N이면 명목 목표 1 N은 27 count, 약 0.993 N으로 전달됩니다. 패널은 웨어러블 추정치에 D를 곱해 입력과 겹쳐 보입니다. 분석용 CSV는 이 표시 배율을 제거한 단위를 사용합니다. `baseline_adc`는 A0·A1 순서, `contact_pwm` 배열은 엄지·검지 순서입니다. [채널 대응](../firmware/README.md)을 확인합니다.
-
-**유효성.** 두 접촉 위치가 보정되고 정지와 해제 응답이 확인된 실제 세션을 다룹니다. 미완료·누락·타임스탬프 불연속·시뮬레이션 중간 리셋·시작 전 판정은 제외합니다. 허용 Uno 간격은 15–35 ms입니다. 32비트 시간 회전을 처리합니다. 4 count 이상인 유효 목표가 5표본 미만이면 해당 손가락의 추종 지표만 비웁니다. 유효한 컵 시도는 접촉이 없어도 분모에 포함합니다.
-
-**지표.** 유효 목표가 활성인 표본에서 MAE, RMSE와 최대 양의 편차 `max(0, 측정−목표)`를 구합니다. 최대 양의 편차는 하강 중 오차도 포함합니다. 포화율은 입력이 관측된 활성 표본에서 계산합니다. 지연은 목표 전환 직전 2표본에서 목표와 측정의 이전 상태가 일치한 경우, 새 상태가 2표본 연속 확인된 첫 시점까지의 Uno 시계 차이입니다. 미검출은 0으로 대체하지 않고 적격·검출 횟수를 병기합니다. TSF 단독 입력 구간은 최초 300 ms를 버리고 반대 손가락의 절대 힘을 평균합니다. 조건별 평균은 회차에 동일한 가중치를 둡니다. 양쪽 손가락 행의 과제 결과는 같은 시도이므로 합산하지 않습니다.
-
-## 대기 상태에서 수신 주기 확인
-
-패널의 입력 모드를 선택하고 제어와 보정 없이 12초 이상 기다린 뒤 별도 터미널에서 `python3 -B experiments/preflight.py`를 실행합니다. 현재 선택한 입력과 Uno 측정값을 읽기만 합니다. 새 요약과 원본은 `benchmarks/check_<시각>_<모드>/`에 저장합니다. 대기 중 Uno는 약 12.5 Hz이고 제어 중에는 50 Hz입니다. TSF 보정 전의 `input_preview_n`은 수신 주기 점검용입니다. 본 실험의 힘으로 해석하지 않습니다.
-
-## 재현용 명령
-
-호스트 분석은 Python 3, NumPy 2.2.6, Matplotlib 3.10.5로 검증했습니다. 제어기 모델 시험은 g++와 C++17, 시뮬레이션 재현은 Docker 및 `gello-jenga:local`이 필요합니다. 원본 수신 기록은 보존하며 그림만 다시 생성할 수 있습니다.
+The default selection covers every trial directory in `experiments/raw/`. Use `--first` and `--last` with full directory names to select an inclusive range in lexicographic order. For example, this selects the last two recordings from 17 December.
 
 ```bash
-cd ~/Keystone
-python3 -B -m unittest discover -s firmware/tests
-python3 -B -m unittest discover -s experiments
-python3 -B experiments/benchmark.py
-python3 -B experiments/profile_panel.py
-./experiments/reproduce.sh
-python3 -B experiments/system_figure.py
-python3 -B experiments/plot_stream.py
+python3 -B experiments/analyze.py --no-figures \
+  --first 20261217_225049_461394_tsf \
+  --last 20261217_225106_179970_mujoco
 ```
 
-[논문 초안과 그림 설명](paper.md) · [그림 파일](figures/)
+Each run rewrites the three result tables. Run the default command again to restore the full selection. `--no-figures` skips plotting. The analyzer leaves raw data and previously generated plots in place.
+
+| Output | What to read |
+| --- | --- |
+| [attempts.csv](results/attempts.csv) | One row per recording, including exclusions, elapsed time, task outcome and peak cup height |
+| [per_trial.csv](results/per_trial.csv) | One row per accepted attempt and finger, with tracking errors, delays, detection counts and saturation |
+| [summary.csv](results/summary.csv) | Counts, means and sample standard deviations grouped by mode, task, divisor, ADC conversion, firmware hash and finger |
+| [Tracking plots](figures/) | `tracking_<ID>.png` and `.pdf` compare each effective target with the signed wearable estimate when at least one finger can be scored |
+| [Diagnostics](diagnostics/) | Raw sensor checks for the two excluded recordings |
+| [Benchmarks](benchmarks/) | Idle stream captures, synthetic model comparisons and scripted simulation runs |
+
+## Collect a trial series
+
+Use one operator and one mannequin. Keep the wearable mount, cable tension, sensor positions, servo supply and feedback divisor fixed. Complete practice runs before the first study ID. Rest for one minute after each block of five trials. Between attempts, check that both fingers return close to zero.
+
+1. Follow [project setup](../firmware/README.md#set-up-a-new-computer) and check the [hardware connections](../firmware/README.md). Stop control before changing the source. Select **TSF-85** or **MuJoCo** and set **Feedback divisor** to **3**.
+2. Release the cables and remove external loads from the pads and cup. Press **Calibrate**. The servos move in sequence. Confirm that both contact positions were recorded. Recalibrate after changing modes, reconnecting hardware or remounting the wearable. Leave automatic contact updates enabled between trials.
+3. Enable **Trial cues** before starting. The browser shows the current action and remaining time. The cues provide timing guidance only. The operator must press **Stop Control** at the end.
+4. Record the first and last study IDs from **Recording** or **Last trial** below the graph. Note any changes in zero, sensor placement or cable mounting. Keep the page open throughout the attempt.
+5. Use **Space** with the browser focused to toggle control. In the MuJoCo window, **Space** pauses or resumes GELLO tracking. Finish each trial with **Stop Control** and wait for the release acknowledgement.
+
+### A · TSF-85 pad tracking
+
+Run **10 trials of 17 seconds** each. Watch the dashed TSF Thumb and TSF Forefinger traces. Aim for **3 N per active pad** within a 2.7–3.3 N band. Keep trials with off-target presses. Scoring uses the command the Uno received, so hand pressure need not reproduce a perfect step.
+
+| Elapsed time | Thumb | Forefinger |
+| --- | --- | --- |
+| 0–2 s | Released | Released |
+| 2–5 s | 3 N | Released |
+| 5–7 s | Released | Released |
+| 7–10 s | Released | 3 N |
+| 10–12 s | Released | Released |
+| 12–15 s | 3 N | 3 N |
+| 15–17 s | Released | Released |
+
+Stop at 17 s. The single-pad phases let us measure force on the inactive finger. The two-pad phase tests simultaneous tracking.
+
+### B · GELLO cup lift
+
+Run **10 attempts of up to 30 seconds** each. Begin with the GELLO gripper open and the leader at the same starting pose.
+
+1. Select **Start Control**. The panel requests a reset to the saved arm and cup positions. It waits for confirmation and fresh simulation data before recording. If the reset fails, control stays off.
+2. Approach the cup, grasp it once and lift vertically. Keep the simulator running. Do not press **R** during a trial.
+3. After a terminal result appears, allow about 0.5 s for the panel to receive it. Press **Stop Control** by 30 s even if the task remains undecided. Check `duration_ms` afterward.
+
+| Outcome | Rule in the [cup model](../paper_cups.py) |
+| --- | --- |
+| `lifted` | For 0.5 s of simulation time, the cup base stays at least 8 cm above the stand, each pad exceeds 0.05 N and the cup's up axis has a dot product above 0.8 with world vertical. |
+| `crushed` | Maximum inward wall displacement stays at or above 4 mm for 60 ms. |
+| `dropped` | The base falls more than 25 mm below the stand, or it is less than 14 mm above the stand with an up-axis dot product below 0.55. |
+| `incomplete` | The recording ends with no terminal result. The simulator still reports `running`. |
+
+Count each technically valid cup attempt once, including missed grasps and failed lifts. The two finger rows share the same outcome. Keep failures in the success-rate denominator.
+
+## Read the data
+
+The [trial logger](../firmware/trial_log.py) writes `raw/<ID>/metadata.json` and `samples.csv`. Metadata includes timestamps, completion status, routing, calibration, force conversion, dropped rows and a SHA-256 digest of the controller header and sketch. The sample stream is independent of browser refresh.
+
+### Time and channels
+
+| Field | Meaning |
+| --- | --- |
+| `uno_ms`, `elapsed_ms` | Board clock in milliseconds and elapsed time from the first Uno sample, with 32-bit rollover handling |
+| `host_ms` | Time from host recording start to receipt of the frame |
+| `sim_time_s`, `cup_height_m` | Simulator clock and height above the stand, clamped to zero below the stand |
+| `source_n`, `source_age_ms` | Latest source force available at frame receipt and its age on the host |
+| `target_adc`, `target_n` | Target echoed by the Uno and its effective force after the deadband |
+| `adc`, `measured_n` | Inverted ADC reading and signed force estimate relative to the unloaded baseline |
+| `pwm`, `contact_pwm` | Servo position command and current estimate of first contact, both in PWM counts |
+| `saturated` | The latest observed source force divided by the divisor exceeds the enabled channel's target limit |
+
+The last five rows use the prefixes `thumb_` and `forefinger_`. Compute delay within the Uno clock. The host and simulation clocks have separate origins. The latest source at packet reception can differ from the input that generated the echoed target.
+
+| Finger | TSF-85 | MuJoCo | Servo / ADC | Target cap |
+| --- | --- | --- | --- | ---: |
+| Thumb | Finger 0 | Left pad | CH1 / A1 | 129 counts ≈ 4.74 N |
+| Forefinger | Finger 1 | Right pad | CH0 / A0 | 374 counts ≈ 13.75 N |
+
+In metadata, `baseline_adc` follows pin order A0, A1. The `contact_pwm` array follows thumb, forefinger order.
+
+### Force scale
+
+The project assumes 800 counts above zero correspond to 3 kgf. One count therefore represents an estimated $k=3 \times 9.80665/800=0.0367749375$ N. The host divides source force by the feedback divisor, caps the result per finger and truncates to whole counts.
+
+With a divisor of 3, a 3 N input requests 1 N. The Uno receives a target 27 counts above baseline, equivalent to approximately 0.993 N. Commands at most three counts above zero and the disabled code `1024` yield an effective target of zero. The live chart multiplies the wearable estimate by the divisor for visual alignment. The CSV and tracking figures use the unscaled wearable estimate.
+
+### Checks and scoring
+
+The [analyzer](analyze.py) distinguishes a technical exclusion from a task failure. It requires a completed, calibrated device recording with both contact positions, a valid ID and metadata, no dropped rows and at least five samples. Completion follows the normal stop and release acknowledgement. The analyzer checks row counts, signal ranges, target conversion where available, and 15–35 ms spacing between Uno samples. Accepted ADC readings span 3–1023 and PWM commands span 205–410. A supplied source sample must be younger than 450 ms when its age is recorded. Simulation attempts must start in `running` and retain a consistent timeline and outcome. Report exclusions and their reasons.
+
+- **Tracking** uses samples with an effective target of at least four counts. A finger needs five active samples for tracking scores. A technically valid cup attempt remains in the task count even if neither finger qualifies.
+- **Error** is measured force minus effective target on the same Uno tick. Report mean absolute error, root mean square error and the largest positive error, floored at zero. This last metric also captures excess during a falling target.
+- **Saturation** is the percentage of active samples with an observed source that exceeded the channel's target limit after division.
+- **Onset and release** use the four-count threshold for both target and measurement. Both must match the previous state for the two samples before a target transition. The new target phase must last at least two samples. Measure to the first of two consecutive samples in the new measured state during that phase. Report eligible and detected event counts. Leave missing delays blank.
+- **Inactive force** uses TSF-85 phases when only the other target is active. Drop the first 300 ms of each such phase and average the absolute force over the remaining samples. Require at least five retained samples.
+- **Aggregation** gives each trial equal weight. Report the contributing trial count for each metric and the sample standard deviation where at least two values exist. Check adherence to the timing and input instructions separately from the automated filters.
+
+## Reproduce the supporting evidence
+
+The saved analysis used NumPy 2.2.6 and Matplotlib 3.10.5. The model comparison needs a C++17 compiler (`g++`). The headless simulation uses Docker and the local `gello-jenga:local` image built with `./run.sh build`. The [firmware setup](../firmware/README.md) covers the Robotiq SDK and serial dependencies for the tests.
+
+| Run from the repository root | Purpose |
+| --- | --- |
+| `python3 -B -m unittest discover -s firmware/tests` | Test firmware interfaces and control logic |
+| `python3 -B -m unittest discover -s experiments` | Check the analysis rules |
+| `python3 -B experiments/benchmark.py` | Compare controllers in the delayed-spring model |
+| `./experiments/reproduce.sh` | Render cup and Jenga views, run the scripted cup pilot and plot its results |
+| `python3 -B experiments/profile_panel.py` | Repeat the synthetic JSON timing test and replace `benchmarks/panel_cost.csv` with local timings |
+| `python3 -B experiments/plot_lift.py` | Render the light and dark README charts for the December 17 cup lift |
+| `python3 -B experiments/system_figure.py` | Redraw the signal path |
+| `python3 -B experiments/plot_stream.py` | Plot the archived idle stream captures |
+| `python3 -B experiments/diagnostics/session_qc.py` | Rebuild the diagnostic tables and figure for the two excluded recordings |
+
+For a **live idle check**, connect the panel, select one source and leave calibration and control off for at least 12 s. In another terminal run `python3 -B experiments/preflight.py`. It reads the panel without commanding the motors and writes a new `benchmarks/check_<timestamp>_<mode>/` directory. The Uno reports at about 12.5 Hz when idle and 50 Hz under control. Before TSF calibration, use `input_preview_n` only to check stream timing.

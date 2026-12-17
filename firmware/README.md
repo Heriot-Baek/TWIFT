@@ -1,40 +1,85 @@
-# 웨어러블 장치와 펌웨어
+# Wearable firmware and bench setup
 
-## 실제 패널에서 쓰는 연결
+[Project overview](../README.md) · [Experiment protocol](../experiments/README.md) · [Original design notes](../docs/KEYSTONE_HANDOFF.md)
 
-| 패널 | 서보 | Uno FSR | TSF-85 | MuJoCo | 출력 목표 상한 |
-| --- | --- | --- | --- | --- | --- |
-| Thumb · Motor 2 | CH1 | A1 | Finger 0 | 왼쪽 패드 | 129 ADC ≈ 4.74 N |
-| Forefinger · Motor 1 | CH0 | A0 | Finger 1 | 오른쪽 패드 | 374 ADC ≈ 13.75 N |
+The wearable uses an **Arduino Uno R3** and a **PCA9685** servo driver. The Uno measures force at each fingertip and adjusts the two servos independently. The host supplies targets from either the physical TSF-85 pads or the simulated gripper. Use the [setup instructions](#set-up-a-new-computer) before running the panel on a new computer.
 
-Uno R3의 A4/SDA, A5/SCL, 5V, GND는 PCA9685의 SDA, SCL, VCC, GND에 연결합니다. 이 장치에서 서보 V+는 별도 5 V 전원이고 GND만 공통입니다. 두 FSR은 각 신호 핀과 GND 사이에 연결하며 내부 풀업을 사용합니다. 펌웨어는 각 핀에서 첫 ADC 변환을 버리고 두 번째 변환을 `1023 - analogRead(pin)`으로 반전합니다. 로그의 ADC 열은 이 방향을 사용합니다.
+## Run a trial
 
-12월 15일 `logs/pressure-*.csv`의 열 이름은 현재 손가락 이름과 반대입니다. 당시 장착 시험의 A1 최대 129와 A0 최대 374를 현재 채널 순서에 맞춰 목표 상한으로 사용합니다. 이 수치는 과거 시험에서 관찰한 ADC에 기반한 소프트웨어 설정입니다. 센서가 측정할 수 있는 물리적 최대 하중이나 인체 허용 하중을 의미하지 않습니다.
-
-## 실행과 복구
+From a terminal on the Linux desktop, start the panel and open [Wearable Control](http://127.0.0.1:8765/).
 
 ```bash
 cd ~/Keystone
 python3 -u firmware/servo_panel.py
 ```
 
-- [로컬 패널](http://127.0.0.1:8765/)에서 입력 선택 → 무부하 **Calibrate** → **Start Control** → **Stop Control** 순서로 사용합니다. 보정 중에는 서보가 움직입니다. 수동 버튼에는 다음 동작과 PWM 목표가 표시됩니다. 205는 풀림, 410은 감김입니다. 수동 명령은 약 0.6초 후 출력을 끕니다.
-- `servo_check.sh --panel`은 빌드 후 업로드 전에 플래시를 `backups/uno-servo-panel-*/`에 저장하고 32,768바이트를 검증합니다. 프로그램은 115200 baud로 통신합니다. 정상 정지 시 PWM 205 명령, 약 0.6초 후 출력 해제, Uno 확인 응답 순서로 처리합니다. 이 응답은 전기적 명령의 확인입니다. 축 각도의 독립 측정은 없습니다.
-- **Exit** 또는 터미널 Ctrl+C로 종료합니다. 복원 완료 전에 USB를 뽑지 않습니다. 장애로 복원에 실패했다면 기존 패널을 닫고 서보 전원을 분리한 뒤 해당 세션에서 출력한 백업 경로를 지정해 `./firmware/servo_check.sh --restore-panel firmware/backups/uno-servo-panel-XXXXXXXX`을 실행합니다. 다른 세션의 백업과 혼동하지 않도록 합니다.
-- 제어 중 입력 또는 웨어러블 데이터가 450 ms 이상 끊기면 호스트가 추종을 정지합니다. Uno의 목표 명령 타임아웃은 750 ms입니다. 센서 단선 의심, 드라이버 오류도 추종을 중단합니다. 이 경우 기록 상태와 실제 와이어 풀림을 별도로 확인합니다.
+1. Keep the Uno connected over USB. Wait for the panel to back up the existing sketch, upload the control firmware and show both wearable readings. Running the command a second time reports the existing panel address and mode.
+2. Choose **TSF-85** or **MuJoCo**. The default is TSF-85. GELLO can move the simulated arm in either mode. In TSF-85 mode, only the physical pads supply the force targets. Selecting MuJoCo closes the TSF-85 reader.
+3. Set **Feedback divisor** to **3** for the experiment. The browser remembers the previous value and defaults to 1 on a fresh profile.
+4. Mount the wearable on the mannequin and leave the input pads unloaded. Select **Calibrate**. The servos move one at a time. Wait for confirmation that both contact positions were recorded. In TSF-85 mode, check that both source channels respond to a light press, then release them before recording.
+5. Select **Start Control**. In MuJoCo mode the panel resets the scene and waits for fresh force data before recording. In TSF-85 mode it leaves the scene alone.
+6. Select **Stop Control** to finish the trial. Both servos receive PWM 205. After about 600 ms the Uno disables PWM and acknowledges release. The acknowledgement confirms the commands. The system has no independent measurement of shaft angle or cable tension.
 
-## 처리 흐름
+With the browser focused, **Space** toggles control and recording. In the MuJoCo window, **Space** pauses or resumes GELLO tracking. Stop control before switching sources. After a USB reconnect, select **Reconnect**, wait for data and calibrate again.
 
-- [펌웨어](uno_servo_check/uno_servo_check.ino)가 PCA9685 주소 0x40을 사용합니다. 제어 중 20 ms마다 두 센서를 먼저 읽고 각자 필요한 채널만 갱신합니다. 제어 대기 중에는 80 ms마다 측정합니다.
-- 보정은 풀림 위치에서 10회 평균을 내고, 60 ms마다 2 PWM씩 접근하며 기준보다 8 ADC 이상 높은 표본을 연속 두 번 확인합니다. [제어기](uno_servo_check/force_follow.h)는 접촉 위치, 상승 속도와 최근 PWM 변화에 따라 손가락별로 접근량과 감쇠를 조절합니다. 재접촉 때 추정값을 갱신합니다.
-- [TSF 수신기](tsf_stream.py)는 정적 센서 배열만 사용합니다. `Calibrate` 중 1.2초간 각 패드의 28개 감지점별 평균을 구합니다. 평균 초과분의 합에서 무부하 합계 최댓값의 1.5배를 빼고 0 아래는 잘라냅니다. 코드의 입력 환산 계수는 0.011 N/count입니다. 프로젝트의 기존 참고 자료는 [Robotiq TSF 가이드 v2.2 표 5](https://blog.robotiq.com/hubfs/support-files/Tactile%20Sensors%20TSF_User%20Guide_V2.2.pdf#page=12)입니다.
-- [패널](servo_panel.py)은 최근 입력을 목표로 변환하고 값이 같으면 재계산을 생략합니다. 같은 목표는 100 ms 주기의 연결 유지 명령으로 보냅니다. [기록기](trial_log.py)는 Uno가 되돌려 준 목표·ADC·PWM·시간·접촉 위치를 한 프레임으로 받아 별도 스레드에서 씁니다. 저장 위치와 단위는 [실험 안내](../experiments/README.md)를 참고합니다.
+The manual buttons show the **next** command. **Push** winds the cable toward PWM 410. **Release** returns to PWM 205. Manual commands disable output after about 600 ms. These values are PCA9685 pulse counts at 50 Hz.
 
-## 환경 재현과 검증
+## Shut down and recover the Uno
 
-현재 PC의 `.toolchain/`에 Arduino CLI 1.6.0, arduino:avr 1.8.8, avrdude 8.0.0-arduino1, Robotiq SDK와 pyserial이 있습니다. 새 PC에 옮길 때는 숨김 폴더와 `config/leader.json`을 포함해야 합니다. Uno와 GELLO는 장치 고유 ID를 사용하므로 보드가 바뀌면 `servo_check.sh`, `servo_panel.py`, `run.sh`, 리더 설정을 확인합니다. 다른 TSF 허브는 `--tsf-port /dev/serial/by-id/...`로 지정합니다.
+Use **Stop Control** followed by **Exit**. Closing the browser tab can leave the server running. To end the session from a second terminal, run the following command from the project root.
 
-도구가 없는 새 환경에서는 Arduino CLI 실행 파일을 `.toolchain/bin/arduino-cli`에 준비한 뒤 아래와 같이 설치합니다. 이미 준비된 실험 PC에서는 생략합니다.
+```bash
+python3 firmware/servo_panel.py --stop
+```
+
+If control is active, `--stop` requests release and checks the response for both channels. It then requests **Exit** and waits for the server port to close. Use the original `--port` value if you changed it. If calibration, reconnection or release is in progress, let it finish and retry. To restart only after a successful shutdown, use the following command.
+
+```bash
+python3 firmware/servo_panel.py --stop && python3 -u firmware/servo_panel.py
+```
+
+**Keep USB connected until the original Uno program has been restored and verified.** Interrupting the server with Ctrl+C initiates shutdown. Ending the session during control without the normal release sequence can mark the trial as interrupted.
+
+The panel runs [servo_check.sh](servo_check.sh) with `--panel`. The script builds the sketch, saves the original flash under `firmware/backups/uno-servo-panel-XXXXXXXX/` and verifies the 32,768-byte image before uploading. On exit it rewrites the original 32,256-byte application region and verifies the full flash image. The serial link runs at 115200 baud.
+
+If restoration fails, close the panel and disconnect servo power. Keep the Uno on USB. Replace the placeholder below with the **exact backup directory printed for that session**.
+
+```bash
+./firmware/servo_check.sh --restore-panel firmware/backups/uno-servo-panel-XXXXXXXX
+```
+
+## Wiring and channel order
+
+| Panel | PCA9685 | Uno sensor | TSF-85 | MuJoCo | Target ceiling above baseline |
+| --- | --- | --- | --- | --- | --- |
+| Thumb · Motor 2 | CH1 | A1 | Finger 0 | Left pad | 129 counts ≈ 4.74 N |
+| Forefinger · Motor 1 | CH0 | A0 | Finger 1 | Right pad | 374 counts ≈ 13.75 N |
+
+- Connect Uno **A4 → SDA**, **A5 → SCL**, **5V → VCC** and **GND → GND** on the driver. The PCA9685 address is `0x40`.
+- Connect the separate 5 V servo supply to the driver's **V+** and **GND** terminals. The two supplies share ground. Keep their positive rails separate.
+- Connect each force-sensitive resistor (FSR) between its analog input and ground. The Uno enables internal pull-ups. After switching inputs, it discards the first conversion and records `1023 - analogRead(pin)` so the logged value rises with load.
+
+The December 15 mounted tests used the opposite finger labels in the local `firmware/logs/pressure-*.csv` files. The table follows the **pin numbers** from those tests. The observed maxima set software limits on the requested force. They do not establish sensor capacity or permissible loads for a person.
+
+## Calibration and control
+
+The [Uno sketch](uno_servo_check/uno_servo_check.ino) reads both sensors before updating either motor. It samples every 20 ms during tracking and reports idle readings every 80 ms. It writes only the channels that need a new command.
+
+**Wearable calibration.** Starting with CH0, the Uno releases the cable, waits 600 ms and averages ten readings for the baseline. It advances by two PWM counts every 60 ms until two consecutive readings reach at least eight ADC counts above baseline. It records the contact position, releases the cable and repeats for CH1. The [controller](uno_servo_check/force_follow.h) updates each contact estimate on subsequent touches. It uses recent PWM commands and the measured rise in force to adjust approach speed and damping.
+
+**TSF-85 calibration.** The [reader](tsf_stream.py) uses the static 4 × 7 array on each pad. During the 1.2 s zeroing window, the [panel](servo_panel.py) averages each sensing element separately. It sums positive deviations from those baselines, subtracts 1.5 times the largest unloaded sum and clips the result at zero. The conversion uses 0.011 N per count, the typical sensitivity for an evenly loaded pad in [Robotiq's TSF User Guide v2.2, Table 5](https://blog.robotiq.com/hubfs/support-files/Tactile%20Sensors%20TSF_User%20Guide_V2.2.pdf#page=12).
+
+**Force estimates.** The project assumes a linear wearable scale of 800 ADC counts per 3 kgf, or about 0.036775 N per count. The panel divides source force by the feedback divisor, applies the channel ceiling and converts to integer ADC counts. The Uno treats targets up to three counts above baseline as zero. The graph multiplies the wearable estimate by the divisor. [Recorded measurements](trial_log.py) retain the signed, zeroed estimate before this display scaling. Both force scales need independent reference loads for absolute validation.
+
+**Timing and faults.** The host skips repeated calculations for unchanged inputs and refreshes unchanged targets every 100 ms. It stops tracking when a required source or wearable reading is at least 450 ms old. The Uno stops after 750 ms without a new target, a driver write failure or 12 consecutive readings below three counts on an enabled channel. The [offline analysis](../experiments/analyze.py) excludes a recording even if only one ADC sample falls below three. After a fault, check the recorded status and actual cable release separately.
+
+The [trial logger](trial_log.py) writes the Uno timestamp, effective target, measured ADC, PWM and contact position from the same frame on a separate thread. Each trial has a folder under `experiments/raw/`. See the [experiment protocol](../experiments/README.md) for units and analysis criteria.
+
+## Set up a new computer
+
+The lab machine uses Linux, a local X11 session with `xauth`, Docker, Python 3.10 or later, Arduino CLI 1.6.0, the Arduino AVR core 1.8.8 and avrdude 8.0.0-arduino1. The repository excludes the local `.toolchain/` directory, session backups, build products and device-specific `config/leader.json`.
+
+On a fresh clone, place the Arduino CLI executable at `.toolchain/bin/arduino-cli`. From the project root, install the pinned core, Robotiq SDK and pyserial. Skip the installation on an already configured lab machine.
 
 ```bash
 cd ~/Keystone
@@ -46,9 +91,17 @@ export ARDUINO_DIRECTORIES_USER="$PWD/.toolchain/user"
 git clone https://github.com/robotiq/robotiq-sdk.git .toolchain/robotiq-sdk
 git -C .toolchain/robotiq-sdk checkout 35e9356acea2f06330026bc7a1c5bffee3f7609c
 python3 -m pip install --target .toolchain/tsf-python pyserial==3.5
+docker pull baewooyeol/gello:latest
+./run.sh build
 ```
 
-다음 검증은 USB 장치를 열지 않습니다. C++ 비교용 `tests/legacy.h`는 기준 제어기 시험에만 사용합니다.
+The Uno wrapper expects avrdude under `.toolchain/data/packages/arduino/tools/avrdude/8.0.0-arduino1/`. The TSF reader mounts the SDK's `tsf/sensor_quickstart/` and `.toolchain/tsf-python/` into Docker. Both helpers use the local `baewooyeol/gello:latest` image with automatic pulls disabled. The simulator uses the separate `gello-jenga:local` image built by [run.sh](../run.sh).
+
+Check `/dev/serial/by-id/` on the new host. Match the Uno path in [servo_check.sh](servo_check.sh) and [servo_panel.py](servo_panel.py), and the GELLO path in [run.sh](../run.sh), the panel and the leader calibration. For another TSF hub, pass `--tsf-port /dev/serial/by-id/DEVICE` at startup. For the original GELLO only, check the USB path in the [calibration example](../config/leader.example.json) and copy it with `cp -n config/leader.example.json config/leader.json`. Use the matching calibration for a different leader.
+
+## Check the build without opening USB devices
+
+The benchmark compiles the current controller and [historical baseline](tests/legacy.h) with a C++17 compiler. It uses a simulated load. See the [experiment dependencies](../experiments/README.md) for plotting and analysis.
 
 ```bash
 cd ~/Keystone

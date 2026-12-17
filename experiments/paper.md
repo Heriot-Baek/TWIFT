@@ -1,89 +1,124 @@
-# 두 손가락 웨어러블에서 실물 촉각 센서와 가상 그리퍼 접촉력의 추종
+[← Keystone](../README.md) · [Experiment protocol](README.md) · [Results](results/)
+
+# Tracking real and simulated gripper forces with a two-finger wearable
 
 **2026 Keystone Design · ChungAng University**
 
-본 실험 전 원고 초안 · 수신 주기 측정, 제어기 모델 시험, 가상 종이컵 예비 시험과 초기 장치 기록을 구분해 보고한다.
+Engineering report · Preliminary results from 17 December 2026
 
-## 초록
+## Abstract
 
-그리퍼의 두 접촉력을 엄지와 검지에 독립적으로 전달하는 와이어 구동 웨어러블을 구현했다. 호스트는 실물 TSF-85 또는 MuJoCo의 가상 그리퍼에서 입력을 받아 손가락별 목표를 생성한다. Arduino Uno는 두 FSR의 추정값과 목표의 차이에 따라 각 서보의 위치를 20 ms 주기로 갱신한다. 한 차례씩 수행한 대기 상태 측정에서 시뮬레이션과 화면 그리기를 분리한 뒤 호스트의 힘 데이터 수신 빈도는 26.34 Hz에서 50.00 Hz로 증가했다. 최종 검증에서는 실물 패드의 단독·동시 입력에 대한 추종 오차와 가상 종이컵 파지 중의 힘 및 과제 결과를 각각 평가한다.
+Keystone maps forces from two gripper pads to a cable-driven wearable on a mannequin's thumb and forefinger. The operator selects either a Robotiq TSF-85 or simulated gripper contacts in MuJoCo. An Arduino Uno reads two force-sensitive resistors (FSRs) and updates each servo every 20 ms.
 
-## 1. 연구 질문
+Four of six initial device recordings passed the technical checks. In one accepted cup trial, the simulator registered a successful lift 9.522 s after the first Uno sample. Separate engineering tests examined host timing, controller behavior in a spring model and grasp conditions in simulation. The planned 20-trial study remains open.
 
-1. 한쪽 패드에만 힘이 가해질 때 해당 손가락은 얼마나 빨리 반응하고 반대 손가락에는 어느 정도 힘이 나타나는가?
-2. 변화하는 목표에서 손가락별 추종 오차와 목표를 초과하는 힘의 크기는 얼마인가?
-3. GELLO로 종이컵을 들어 올리는 동안 힘 전달 장치에서 어떤 지연과 포화가 나타나며 과제의 성공·실패 양상은 어떠한가?
+## Research questions
 
-## 2. 시스템과 측정 방법
+1. How quickly does each finger respond to a single-pad press, and how much force appears on the inactive finger?
+2. How closely does each channel follow a changing target, and how far above the target does its force rise?
+3. During a GELLO-operated cup lift, when do delay and saturation occur, and which attempts end in a lift, a crushed cup, a drop or an incomplete grasp?
 
-![두 채널의 신호 흐름](figures/system_overview.png)
+## System and measurement
 
-**그림 1.** 선택한 힘 입력에서 출력까지의 경로. GELLO는 가상 로봇의 관절과 그리퍼를 조작한다. 호스트가 손가락마다 목표를 정하고, Uno가 압력 센서와 위치 명령을 비교할 수 있도록 같은 시점의 측정값과 명령을 기록한다. [벡터 원본](figures/system_overview.pdf)
+![GELLO controls the virtual arm while the selected source supplies two wearable force targets.](figures/system_overview.png)
 
-물리 입력은 패드마다 28개의 감지점에서 무부하 평균을 뺀 양의 변화량을 합산하고 무부하 잡음 여유분을 차감한 뒤 0.011 N/count로 환산했다. 가상 입력은 [MuJoCo 접촉력 함수](https://mujoco.readthedocs.io/en/stable/APIreference/APIfunctions.html#mj-contactforce)가 반환하는 접촉 좌표계의 양의 법선력 성분을 패드별로 더했다. 종이컵 과제에서는 컵 바닥과 벽에 대한 접촉만 포함했다. 엄지는 TSF Finger 0 또는 왼쪽 패드와 CH1·A1에, 검지는 Finger 1 또는 오른쪽 패드와 CH0·A0에 대응한다.
+**Figure 1 · Signal path.** GELLO drives the simulated UR5e and 2F-85. The host divides each pad force by the feedback divisor $D$ and limits the result for that finger. Each Uno frame pairs the applied targets with sensor readings and PWM commands. [Vector figure](figures/system_overview.pdf)
 
-입력 힘을 F, 배율을 D, 채널별 상한을 L이라고 두면 정수화 전 목표는 min(F/D, L)이다. 실험은 D=3으로 고정한다. FSR의 힘 추정은 영점 대비 800 count가 3 kgf에 해당한다는 가정 아래 count당 약 0.036775 N을 적용한다. 엄지와 검지의 상한은 기존 장착 시험의 129, 374 count다. 제어기는 보정한 접촉점 이전 구간을 빠르게 이동하고, 접촉 후에는 추정 강성, 최근 위치 변화와 압력 상승률을 이용해 추가 감김을 조절한다. 각 손가락의 접촉 위치는 독립적으로 갱신된다.
+### Force input
 
-원시 기록에서 같은 Uno 프레임의 유효 목표와 영점 보정한 FSR 추정치를 비교한다. 평균 절대 오차(MAE), 평균 제곱근 오차(RMSE), 최대 양의 추종 편차, 포화 비율과 접촉·해제 지연을 계산한다. 지연은 4 count 문턱을 연속 두 표본에서 통과한 것을 확인한 뒤 첫 표본 시각을 사용한다. 목표 전환부터 시작하므로 센서에서 호스트를 거쳐 목표가 전송되는 상류 지연은 제외된다. 확인된 사건 수와 전체 적격 사건 수를 함께 제시한다. 세부 기준은 [실험 지침](README.md)에 고정했다.
+**TSF-85.** Each pad has 28 sensing elements. During a 1.2 s unloaded calibration, the host estimates each element's baseline. It sums positive deviations from those baselines and subtracts a noise allowance of 1.5 times the largest unloaded sum, rounded to whole counts. The host clips negative totals to zero and applies 0.011 N/count, the project's conversion for an evenly distributed load. [TSF guide, Table 5](https://blog.robotiq.com/hubfs/support-files/Tactile%20Sensors%20TSF_User%20Guide_V2.2.pdf#page=12)
 
-## 3. 예비 결과
+**MuJoCo.** The simulator sums the positive normal component returned by [`mj_contactForce`](https://mujoco.readthedocs.io/en/stable/APIreference/APIfunctions.html#mj-contactforce) for each pad. In the cup task, only contacts with the base or wall panels contribute. The left pad and TSF Finger 0 map to the thumb (CH1, A1). The right pad and Finger 1 map to the forefinger (CH0, A0).
 
-### 3.1 데이터 수신과 연산 비용
+### Wearable control
 
-![실험 모드별 데이터 수신 간격](figures/stream_timing.png)
+For finger $i$, the host converts source force $F_i$ to a requested wearable force $T_i$ with divisor $D=3$ and channel limit $L_i$.
 
-**그림 2.** 모터 제어를 정지한 상태에서 각 조건을 약 12초간 한 번 측정했다. 양쪽 채널이 같은 시각에 도착하는 점을 고려해 엄지 채널만 그렸다. 수신 간격은 1 ms 단위로 반올림된 호스트 표본 시각에서 구했다. [벡터 원본](figures/stream_timing.pdf) · [변경 전 CSV](benchmarks/stream_preflight_summary.csv) · [변경 후 CSV](benchmarks/stream_threaded_summary.csv)
+$$
+T_i = \min(F_i/D, L_i), \qquad k = \frac{3 \times 9.80665}{800} = 0.0367749375 \, \text{N/count}
+$$
 
-| 입력과 처리 방식 | 표본 수 | 수신 빈도 | 수신 간격 중앙값 | 최장 간격 |
+The value of $k$ assumes an FSR rise of 800 counts corresponds to 3 kgf. Earlier mounting tests supplied software limits of 129 counts for the thumb and 374 for the forefinger. The host truncates $T_i/k$ to whole counts. Commands of three counts or fewer above baseline produce a zero target. A 3 N source input therefore produces an effective target of 27 counts, or about 0.993 N.
+
+The [controller](../firmware/uno_servo_check/force_follow.h) takes up cable slack quickly, slows near the calibrated contact position and updates that position independently for each finger. Under load, it estimates stiffness in ADC counts per PWM count. Recent travel and the rate of force change help it brake before applying another correction. Rising excess force temporarily increases damping.
+
+### Scoring
+
+The [analysis](analyze.py) pairs the signed, zeroed wearable estimate with the effective target echoed in the same Uno frame. It uses the wearable force scale before the display multiplier. For active targets of at least four counts, the error is the estimate minus the target. We report mean absolute error (MAE), root mean square error (RMSE) and the largest positive error, which can occur as the target falls. Saturation is the fraction of active samples with observed input for which the divided source force exceeds the channel limit.
+
+Onset and release delays begin when the target changes state on the Uno. The response time is the first of two consecutive measurements on the new side of the four-count threshold. This interval excludes sensor processing and transmission before the target reaches the board. Each delay estimate is accompanied by detected and eligible event counts. The [protocol](README.md#checks-and-scoring) defines event eligibility, inactive-finger scoring and technical exclusions.
+
+## Initial device recordings
+
+The [trial ledger](results/attempts.csv) contains three TSF-85 sessions and three GELLO-operated MuJoCo sessions. The first and third recordings in each mode passed the technical checks. Two sessions contained isolated ADC readings below the minimum accepted value of three counts. The MuJoCo recording had one affected sample and the TSF-85 recording had eight. Both sessions remain in the [raw archive](raw/) and [diagnostic table](diagnostics/session_qc.csv).
+
+| Accepted session · local start | Duration | Thumb MAE | Forefinger MAE | Cup result |
+| --- | ---: | ---: | ---: | --- |
+| [MuJoCo · 21:47:58](figures/tracking_20261217_214758_362829_mujoco.png) | 35.42 s | 0.091 N | 0.072 N | Incomplete |
+| [TSF-85 · 21:48:52](figures/tracking_20261217_214852_100622_tsf.png) | 32.12 s | 0.488 N | 0.390 N | — |
+| [TSF-85 · 22:50:49](figures/tracking_20261217_225049_461394_tsf.png) | 14.14 s | 1.002 N | 3.280 N | — |
+| [MuJoCo · 22:51:06](figures/tracking_20261217_225106_179970_mujoco.png) | 32.48 s | 0.298 N | 0.299 N | Lifted |
+
+These recordings vary in duration and active input. For example, the last TSF-85 forefinger estimate covers only 38 active samples. The last MuJoCo recording reached a peak height of 17.58 cm. Its first successful lift flag appeared at 9.522 s on the Uno elapsed clock. The first MuJoCo recording reached 8.05 cm without meeting all lift criteria. Technical acceptance alone does not establish compliance with the planned timing protocol.
+
+[Per-finger metrics](results/per_trial.csv) · [Grouped results](results/summary.csv) · [Excluded-session diagnostics](diagnostics/session_qc.png)
+
+## Engineering checks
+
+### Host reception and processing
+
+![Distribution of intervals between thumb-channel arrivals in three idle configurations.](figures/stream_timing.png)
+
+**Figure 2 · Host reception.** Each configuration contributed one idle window of about 12 s with motors off. The plot uses the thumb stream to avoid counting a paired update twice. Sample ages were rounded to 1 ms. [Vector figure](figures/stream_timing.pdf) · [Original captures](benchmarks/stream_preflight_summary.csv) · [Separate rendering](benchmarks/stream_threaded_summary.csv)
+
+| Input and processing | Samples | Rate | Median interval | Longest interval |
 | --- | ---: | ---: | ---: | ---: |
 | TSF-85 | 720 | 60.00 Hz | 17 ms | 20 ms |
-| MuJoCo 화면과 계산 순차 처리 | 316 | 26.34 Hz | 43 ms | 63 ms |
-| MuJoCo 화면과 계산 분리 | 600 | 50.00 Hz | 20 ms | 24 ms |
+| MuJoCo, rendering in the simulation loop | 316 | 26.34 Hz | 43 ms | 63 ms |
+| MuJoCo, separate rendering | 600 | 50.00 Hz | 20 ms | 24 ms |
 
-시뮬레이션은 2 ms 적분을 다섯 번 수행하고 10 ms마다 명령을 갱신한다. 두 제어 단계마다 한 번 힘을 전달한다. 전체 시야와 손목 화면을 그리는 동안 계산이 멈추던 구조를 변경하고, 두 장면의 상태를 복사할 때만 잠금을 공유했다. 이 측정에서는 분리 후 두 채널 모두 설정한 50 Hz에 도달했다. 부하를 가한 반복 시험에서의 수신 간격과 모터 응답은 별도로 평가해야 한다.
+MuJoCo integrates five 2 ms steps per 10 ms command update and publishes force every second update. Separating rendering from physics allows the simulation to advance while the viewer draws the overview and wrist views. Both channels reached the intended 50 Hz in the separate-rendering capture. Loaded motor response requires a separate measurement.
 
-또한 동일한 합성 데이터 창에서 응답 생성과 JSON 직렬화를 200회 반복했다. 전체 창은 40,875바이트, 최근 75 ms의 새 표본만 보낸 응답은 362바이트였다. 중앙 처리 시간은 각각 985.63 μs와 13.33 μs였다. 이 비교는 브라우저 렌더링과 장치 응답을 포함하지 않는다. [측정 CSV](benchmarks/panel_cost.csv)
+A [synthetic panel benchmark](benchmarks/panel_cost.csv) measured response construction and JSON serialization over 200 repetitions per condition. The full window took a median 985.63 µs for 40,875 bytes. Sending only the latest 75 ms took 13.33 µs for 362 bytes. These timings exclude browser rendering and device response.
 
-### 3.2 제어기 비교 모델
+### Controller comparison in a delayed spring model
 
-![지연 스프링 모델의 제어기 비교](figures/controller_model.png)
+![Mean time to 90 percent of target and peak overshoot at four target levels for both controllers.](figures/controller_model.png)
 
-**그림 3.** 지연이 있는 스프링 모델에서 기존 제어기와 적응 제어기를 비교했다. 목표 4종, 강성 3종, 지연 3종, 접촉 위치 오차 3종의 조합으로 제어기마다 108조건을 계산했다. 각 막대는 동일 목표에서 27조건의 평균이다. [벡터 원본](figures/controller_model.pdf) · [전체 CSV](benchmarks/controller_model_trials.csv) · [집계 CSV](benchmarks/controller_model_summary.csv)
+**Figure 3 · Model predictions.** Each bar averages 27 combinations of spring stiffness, delay and contact offset at one target level. [Vector figure](figures/controller_model.pdf) · [All conditions](benchmarks/controller_model_trials.csv) · [Summary](benchmarks/controller_model_summary.csv)
 
-| 모델 지표 | 기존 제어기 | 적응 제어기 |
+The [test harness](../firmware/tests/follow_response.cpp) ran the [baseline](../firmware/tests/legacy.h) and [adaptive controller](../firmware/uno_servo_check/force_follow.h) across 108 matched conditions each. Targets were 12, 30, 60 and 120 counts above zero. Stiffnesses were 1, 2.5 and 5 ADC counts per PWM count. Delays were 20, 40 and 60 ms, with contact offsets of −10, 0 and +10 PWM counts.
+
+| Mean across 108 conditions | Baseline | Adaptive |
 | --- | ---: | ---: |
-| 목표의 90% 도달 시간 | 573.70 ms | 424.81 ms |
-| 최대 초과량의 조건 평균 | 4.78 count | 1.42 count |
-| 유지 구간 MAE | 2.16 count | 0.30 count |
-| 해제 후 목표의 10% 이하 도달 시간 | 83.89 ms | 63.33 ms |
+| Time to 90% of target | 573.70 ms | 424.81 ms |
+| Peak excess above target | 4.78 counts | 1.42 counts |
+| Hold MAE | 2.16 counts | 0.30 counts |
+| Time to 10% of target after release | 83.89 ms | 63.33 ms |
 
-기준 제어기는 [비교용 코드](../firmware/tests/legacy.h), 적응 제어기는 [현재 펌웨어 코드](../firmware/uno_servo_check/force_follow.h)를 사용했다. 결과는 가정한 모델에서 두 알고리즘을 비교한 값이다. 실제 기구에서의 하중별 강성, 마찰과 유격을 측정하지 않았으므로 실물 성능 향상률로 일반화하지 않는다.
+The adaptive controller reached the target sooner with less overshoot in this model. The wearable's load-dependent stiffness, friction and backlash have yet to be characterized. These averages cannot establish the size of any hardware improvement.
 
-### 3.3 가상 종이컵 예비 시험
+### Scripted cup lifts
 
-![종이컵 시뮬레이션의 초기 전경](figures/cups_overview.png)
+![The virtual UR5e and open 2F-85 face a paper cup on a raised stand.](figures/cups_overview.png)
 
-**그림 4.** 가상 UR5e, 2F-85와 종이컵의 초기 배치. [손목 카메라](figures/cups_wrist.png)와 같은 초기 상태에서 렌더링했다.
+**Figure 4 · Initial pose.** The [wrist camera](figures/cups_wrist.png) shows the same scene at reset.
 
-![가상 종이컵 파지 강도와 해제 시점에 따른 차이](figures/cup_pilot.png)
+![Peak pad forces at eight closure settings and lift height after normal and early release.](figures/cup_pilot.png)
 
-**그림 5.** MuJoCo 3.6.0에서 같은 자동 팔 궤적을 사용하고 그리퍼 닫힘 비율 8조건과 조기 해제 1조건을 각각 한 번 실행했다. 패드 힘은 시뮬레이션 내부에서 100 Hz로 저장했다. [벡터 원본](figures/cup_pilot.pdf) · [조건별 CSV](benchmarks/cup_pilot_summary.csv) · [시계열 CSV](benchmarks/cup_pilot_traces.csv)
+**Figure 5 · Grasp and release.** A [scripted trajectory](cup_pilot.py) in MuJoCo 3.6.0 tested eight closure settings and one early release, once each. The simulator recorded each pad's force at 100 Hz. The left panel averages the two individual pad peaks. [Vector figure](figures/cup_pilot.pdf) · [Run summary](benchmarks/cup_pilot_summary.csv) · [Time series](benchmarks/cup_pilot_traces.csv)
 
-20%에서는 파지하지 못했고 25%, 27.5%, 30%, 32.5%, 35%에서 성공했다. 37.5%와 40%에서는 컵 벽이 찌그러졌다. 30%에서 양쪽 패드 최대 힘은 각각 약 1.91 N, 최대 높이는 11.07 cm였다. 같은 30%에서도 4.90초에 조기 해제한 조건은 최고 높이 10.09 cm에 도달했지만 유지 기준을 충족하지 못했다. 이 수치는 설정한 가상 물체와 궤적에만 적용한다. 각 조건을 한 번만 계산했고 GELLO 조작자가 참여하지 않았다.
+The gripper missed the cup at 20% closure. It lifted the cup at 25%, 27.5%, 30%, 32.5% and 35%, and crushed it at 37.5% and 40%. At 30%, each pad peaked near 1.91 N and the cup rose 11.07 cm. Opening at 4.90 s with the same closure allowed the cup to reach 10.09 cm but ended the grasp before the required 0.5 s hold. These observations apply to this simulated cup and trajectory. No operator or wearable participated in the scripted runs.
 
-## 4. 최종 실험과 보고할 항목
+## Planned study and limits
 
-2026년 12월 17일의 [장치 기록](raw/)은 TSF-85와 MuJoCo가 각각 3회다. 각 모드의 첫 번째와 세 번째 기록이 기술적 기준을 통과했고 두 번째 기록은 [ADC 범위 이탈](diagnostics/session_qc.csv)로 추종 통계에서 제외됐다. 세 번째 MuJoCo 기록에서는 첫 Uno 표본으로부터 9.522초 후에 컵 들기 성공이 기록됐으며 최고 높이는 17.58 cm였다. 이 수치는 단일 시도의 관찰값이다. 계획한 본 실험의 분석 범위는 실험 ID로 구분한다.
-
-본 실험 후 [시도별 판정](results/attempts.csv)에서 수행 횟수, 기술적 제외와 사유를 확인하고 [손가락별 지표](results/per_trial.csv) 및 [조건별 통계](results/summary.csv)로 다음 항목을 채운다.
-
-| 조건 | 계획 | 보고 항목 |
+| Task | Planned trials | Outcomes to report |
 | --- | --- | --- |
-| 실물 TSF-85 | 17초씩 10회 | 손가락별 MAE, RMSE, 최대 양의 편차, 상승·해제 검출 수 및 지연, 반대 손가락의 평균 절대 힘 |
-| MuJoCo + GELLO | 30초 이내 10회 | 성공·찌그러짐·낙하·미완료 횟수, 성공률, 컵 최고 높이, 손가락별 힘 추종 오차와 포화율 |
+| Manual TSF-85 input | 10 × 17 s | Finger-level MAE, RMSE, peak positive error, onset and release delays, detection counts and mean absolute inactive-finger force |
+| GELLO cup lift | 10 × up to 30 s | Counts of lifted, crushed, dropped and incomplete attempts, success rate, peak height, tracking errors and saturation |
 
-각 회에 동일 가중치를 부여하고 지표별 유효 반복 수, 평균, 표본 표준편차를 제시한다. 성공률은 기술적으로 유효한 모든 과제 시도에서 계산한다. 두 손가락에 같은 과제 판정이 기록되므로 시도 수는 한 번만 센다.
+Select the study interval by its first and last recording IDs. Give each trial equal weight and report the number of available trials, mean and sample standard deviation for each metric. Count each technically valid cup attempt once, whether it succeeds or fails. The two tasks use different input patterns, so their statistics cannot isolate a sensor effect.
 
-## 5. 해석의 한계
+The wearable's linear force conversion and the TSF taxel sum still need validation against independent reference loads across contact geometries. One mannequin and one operator provide no evidence about human perception or comfort. Without a feedback-off comparison, the study cannot attribute a change in task success to the wearable.
 
-두 채널에서 사용하는 N은 현재 프로젝트의 추정 단위다. FSR에 적용한 선형 가정과 TSF의 감지점 합산은 독립 기준 하중으로 실증하지 않았다. 힘의 절대 정확도를 주장하려면 별도의 기준 센서와 접촉 형상별 보정이 필요하다. 마네킹에서의 전달 시험으로 사람의 지각이나 착용감은 평가할 수 없다. 피드백을 끈 대조군이 없으므로 조작 성공률 개선의 인과 효과도 주장하지 않는다.
+[Reproduction commands](README.md#reproduce-the-supporting-evidence) · [All figures](figures/)

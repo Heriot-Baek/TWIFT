@@ -32,7 +32,7 @@ if [[ "$demo" == false ]]; then
         device=$(readlink -f -- "$port")
         docker_args+=(--device "$device:/dev/gello-leader:rw")
     elif [[ -z "$control_dir" ]]; then
-        echo 'GELLO OpenRB-150을 USB에 연결한 뒤 다시 실행하세요.' >&2
+        echo 'Connect the GELLO OpenRB-150 via USB and try again.' >&2
         exit 1
     fi
     calibration="$root/config/leader.json"
@@ -43,14 +43,14 @@ fi
 
 if [[ "$headless" == false ]]; then
     if [[ ! ${DISPLAY:-} =~ ^(unix)?:[0-9]+(\.[0-9]+)?$ ]] || ! command -v xauth >/dev/null; then
-        echo 'MuJoCo 창을 열려면 Linux 데스크톱의 로컬 X11 세션에서 실행하세요.' >&2
+        echo 'To open the MuJoCo window, run this command in a local Linux X11 session with xauth installed.' >&2
         exit 1
     fi
     display_auth=$(mktemp -d)
     trap 'rm -f -- "$display_auth/Xauthority"; rmdir -- "$display_auth"' EXIT
     xauth extract "$display_auth/Xauthority" "$DISPLAY"
     if [[ ! -s "$display_auth/Xauthority" ]]; then
-        echo '현재 화면의 X11 인증 정보를 읽을 수 없습니다. 데스크톱 터미널에서 실행하세요.' >&2
+        echo 'Could not read X11 credentials for this display. Run the command from a desktop terminal.' >&2
         exit 1
     fi
     docker_args+=(--hostname "$(hostname)" --env DISPLAY --env XAUTHORITY=/tmp/gello-xauthority
