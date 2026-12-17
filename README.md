@@ -6,11 +6,11 @@ GELLO로 가상 UR5e와 2F-85를 조작하고 엄지와 검지에 힘을 전달�
 
 ## 현재 실험 기록
 
-2026년 12월 17일에 기록한 [원본 데이터](experiments/raw/)는 TSF-85 2회와 MuJoCo 2회입니다. 각 모드에서 한 회씩 센서 ADC 값이 허용 범위를 벗어나 추종 통계에서 제외했습니다. [기록별 판정](experiments/results/attempts.csv)과 [센서 진단](experiments/diagnostics/session_qc.png)에 제외된 기록도 남겼습니다. 이 네 건은 본 실험 20회와 구분한 예비 기록입니다.
+2026년 12월 17일에 기록한 [원본 데이터](experiments/raw/)는 TSF-85 3회와 MuJoCo 3회입니다. 각 모드에서 한 회씩 센서 ADC 값이 허용 범위를 벗어나 추종 통계에서 제외했습니다. [기록별 판정](experiments/results/attempts.csv)과 [센서 진단](experiments/diagnostics/session_qc.png)에 제외된 기록도 남겼습니다. 기본 분석은 저장된 기록 전체를 대상으로 합니다. 본 실험 20회는 [실험 지침](experiments/README.md)에 따라 시작과 끝의 ID를 지정해 따로 분석합니다.
 
 ## 실험 시작
 
-이 PC에서 패널이 이미 실행 중이면 [Wearable Control](http://127.0.0.1:8765/)을 엽니다. 같은 포트에서 두 번째 패널을 띄우면 Address already in use가 발생합니다. 패널을 종료한 뒤 다시 시작하는 명령은 다음과 같습니다.
+아래 명령으로 패널을 시작한 후 [Wearable Control](http://127.0.0.1:8765/)을 엽니다. 패널이 이미 실행 중이면 같은 명령으로 기존 패널 주소와 현재 모드를 확인할 수 있습니다. 이때 진행 중인 실험과 장치 연결은 그대로 유지됩니다. USB를 다시 연결했다면 제어가 정지된 상태에서 **Reconnect**를 누르고 센서 수신을 확인한 뒤 **Calibrate**를 진행합니다.
 
 ```bash
 cd ~/Keystone
@@ -31,6 +31,24 @@ python3 -B experiments/analyze.py
 [실험 순서와 분석 기준](experiments/README.md) · [논문 초안](experiments/paper.md) · [실험별 판정](experiments/results/attempts.csv) · [조건별 통계](experiments/results/summary.csv) · [논문 그림](experiments/figures/) · [Uno·센서·복원 안내](firmware/README.md)
 
 기본 입력은 TSF-85입니다. 이때 GELLO는 계속 가상 로봇을 움직이며 웨어러블은 TSF-85만 읽습니다. MuJoCo 모드를 선택하면 실물 TSF-85 연결을 닫고 시뮬레이션에서 힘을 받습니다. 입력 전환 전에 제어를 정지하고 전환 후 다시 보정합니다. USB 재연결은 **Reconnect**를 이용합니다.
+
+## 종료와 재시작
+
+브라우저 탭을 닫아도 파이썬 서버가 계속 실행될 수 있습니다. 패널에서는 **Stop Control** 후 **Exit**를 누릅니다. 다른 터미널에서는 아래 명령으로 종료합니다.
+
+```bash
+cd ~/Keystone
+python3 firmware/servo_panel.py --stop
+```
+
+제어 중이면 먼저 **Stop Control**을 요청해 두 모터의 PWM 205 복귀 응답을 확인합니다. 이어서 **Exit**를 요청하고 서버 포트가 해제될 때까지 기다립니다. 종료가 끝날 때까지 Uno USB를 연결해 둡니다. 보정이나 재연결이 진행 중이면 작업이 끝난 뒤 다시 시도합니다.
+
+종료에 성공한 뒤 곧바로 새 패널을 시작하려면 다음 명령을 사용합니다. 시작 시 기본 모드는 TSF-85입니다.
+
+```bash
+cd ~/Keystone
+python3 firmware/servo_panel.py --stop && python3 -u firmware/servo_panel.py
+```
 
 ## 조작
 

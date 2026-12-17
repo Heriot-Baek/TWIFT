@@ -2,6 +2,8 @@
 
 import argparse
 from collections import deque
+import errno
+from http.client import HTTPConnection, HTTPException
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import math
@@ -10,7 +12,9 @@ from pathlib import Path
 import re
 import secrets
 import signal
+import socket
 import subprocess
+import sys
 from tempfile import TemporaryDirectory
 from threading import Condition, Event, Lock, Thread
 import time
@@ -848,6 +852,7 @@ class ServoSession:
                         self.uno_restored = True
                     if line.startswith("READY:"):
                         self.ready = True
+                        self.device_errors.pop("wearable", None)
                     if self.follow_stop is not None:
                         if line == "OK FOLLOW":
                             self.follow_ack = True
@@ -1111,14 +1116,128 @@ def make_handler(session, token, port):
     return Handler
 
 
+def existing_panel(port, *, stopping=False):
+    """Recognize an already running panel without opening any device."""
+    client = HTTPConnection("127.0.0.1", port, timeout=1.5)
+    try:
+        client.request("GET", "/api/state")
+        with client.getresponse() as response:
+            if response.status != 200 or response.headers.get_content_type() != "application/json":
+                return None
+            state = json.loads(response.read(16384))
+    except ConnectionRefusedError:
+        if stopping:
+            raise
+        return None
+    except (OSError, HTTPException, ValueError, RecursionError):
+        return None
+    finally:
+        client.close()
+    if (isinstance(state, dict) and state.get("mode") in ("tsf", "mujoco")
+            and state.get("connection") in ("starting", "ready", "closed")
+            and type(state.get("demo")) is bool and type(state.get("uno_generation")) is int
+            and type(state.get("following")) is bool and "contact_pulses" in state):
+        return state
+    return None
+
+
+def stop_panel(port):
+    """Use the panel's Stop Control and Exit paths, including Uno restoration."""
+    try:
+        state = existing_panel(port, stopping=True)
+    except ConnectionRefusedError:
+        print(f"포트 {port}에 실행 중인 패널이 없습니다.")
+        return 0
+    if state is None:
+        print(f"포트 {port}에서 Keystone 패널을 확인할 수 없어 종료 요청을 보내지 않았습니다.", file=sys.stderr)
+        return 1
+    if state.get("resetting") or state.get("calibrating_contact") or state.get("releasing"):
+        print("재연결, 보정 또는 모터 해제가 끝나면 다시 실행하세요.", file=sys.stderr)
+        return 1
+
+    def request(path, token=None):
+        client = HTTPConnection("127.0.0.1", port, timeout=75 if token else 3)
+        try:
+            if token is None:
+                client.request("GET", path)
+            else:
+                client.request("POST", path, body=b"", headers={
+                    "Origin": f"http://127.0.0.1:{port}", "X-Keystone-Control": token,
+                })
+            with client.getresponse() as response:
+                body = response.read(65536)
+                if response.status != 200:
+                    raise RuntimeError(f"HTTP {response.status} · 실행 터미널의 장치 및 펌웨어 복원 로그를 확인하세요.")
+                if token is None:
+                    match = re.search(rb'<meta name="keystone-control" content="([\w-]+)"', body)
+                    if not match:
+                        raise RuntimeError("제어 패널의 세션 정보를 확인할 수 없습니다.")
+                    return match[1].decode("ascii")
+                data = json.loads(body)
+                if not isinstance(data, dict):
+                    raise RuntimeError("제어 패널 응답을 확인할 수 없습니다.")
+                return data
+        finally:
+            client.close()
+
+    try:
+        token = request("/")
+        if state["following"]:
+            result = request("/api/tsf/stop", token)
+            if result.get("active") is not False or result.get("last") != [205, 205]:
+                raise RuntimeError("두 모터의 PWM 205 해제 응답을 확인할 수 없습니다.")
+        print("패널 종료 및 장치 정리가 끝날 때까지 기다립니다.", flush=True)
+        if request("/api/stop", token).get("connection") != "closed":
+            raise RuntimeError("종료 응답을 확인할 수 없습니다.")
+        # The HTTP response precedes server.shutdown(). Wait before a shell restart.
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline:
+            try:
+                with socket.create_connection(("127.0.0.1", port), timeout=0.5):
+                    pass
+            except ConnectionRefusedError:
+                print(f"Keystone 패널이 종료됐습니다. 포트 {port} 해제를 확인했습니다.")
+                return 0
+            time.sleep(0.1)
+        raise RuntimeError(f"포트 {port} 해제를 확인할 수 없습니다.")
+    except (OSError, HTTPException, ValueError, RuntimeError, RecursionError) as error:
+        print(f"정상 종료를 확인하지 못했습니다. {error}", file=sys.stderr)
+        return 1
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--demo", action="store_true")
     parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument("--stop", action="store_true", help="Stop Control, exit the running panel and wait for port release")
     parser.add_argument("--tsf-port", type=Path, default=TSF_LINK)
     parser.add_argument("--mode", choices=("tsf", "mujoco"), default="tsf", help=argparse.SUPPRESS)
     args = parser.parse_args()
-    with ThreadingHTTPServer(("127.0.0.1", args.port), BaseHTTPRequestHandler) as server:
+    if args.stop:
+        return stop_panel(args.port)
+    try:
+        server = ThreadingHTTPServer(("127.0.0.1", args.port), BaseHTTPRequestHandler)
+    except OSError as error:
+        if error.errno != errno.EADDRINUSE:
+            raise
+        state = existing_panel(args.port)
+        if state is None:
+            print(f"포트 {args.port}이 사용 중이며 Keystone 패널을 확인할 수 없습니다. "
+                  f"잠시 후 다시 실행하거나 ss -lntp 'sport = :{args.port}'로 확인하세요.", file=sys.stderr)
+            return 1
+        mode = "MuJoCo" if state["mode"] == "mujoco" else "TSF-85"
+        kind = "데모" if state["demo"] else "실험"
+        print(f"Keystone {kind} 패널이 이미 실행 중입니다 ({mode}).")
+        print(f"http://127.0.0.1:{args.port}/")
+        if state["demo"] != args.demo:
+            print("요청한 실행 방식으로 전환하려면 기존 패널을 Exit로 종료한 뒤 다시 실행하세요.", file=sys.stderr)
+            return 1
+        if state["connection"] == "closed" or state.get("source_error"):
+            print("USB 연결을 확인하고 기존 패널에서 Reconnect를 누르세요.")
+        elif state["connection"] == "starting":
+            print("웨어러블 연결을 준비 중입니다.")
+        return 0
+    with server:
         session = ServoSession(args.demo, args.tsf_port, args.mode)
         server.RequestHandlerClass = make_handler(session, secrets.token_urlsafe(24), server.server_port)
 

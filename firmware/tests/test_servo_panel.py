@@ -1,10 +1,95 @@
 """Offline tests for the panel/Uno boundary, without USB or Docker."""
 
+import errno
+from io import StringIO
+import json
 import time
 import unittest
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
+from firmware import servo_panel
 from firmware.servo_panel import ServoSession, TSF_FORCE_PER_COUNT
+
+
+class StartupTest(unittest.TestCase):
+    def duplicate(self, data, *args):
+        response = MagicMock(status=200)
+        response.headers.get_content_type.return_value = "application/json"
+        response.read.return_value = data
+        with patch.object(servo_panel, "ThreadingHTTPServer",
+                          side_effect=OSError(errno.EADDRINUSE, "in use")), \
+             patch.object(servo_panel, "HTTPConnection") as client, \
+             patch.object(servo_panel, "ServoSession") as session, \
+             patch("sys.argv", ["servo_panel.py", "--port", "9123", *args]), \
+             patch("sys.stdout", new_callable=StringIO) as out, \
+             patch("sys.stderr", new_callable=StringIO) as err:
+            client.return_value.getresponse.return_value.__enter__.return_value = response
+            result = servo_panel.main()
+            session.assert_not_called()
+            client.return_value.request.assert_called_once_with("GET", "/api/state")
+            client.return_value.close.assert_called_once_with()
+            return result, out.getvalue() + err.getvalue()
+
+    def test_busy_port_reuses_existing_panel_without_commands(self):
+        state = ServoSession(demo=True, mode="mujoco").state()
+        state.update(demo=False, following=True)
+        status, message = self.duplicate(json.dumps(state))
+        self.assertEqual(status, 0)
+        self.assertIn("http://127.0.0.1:9123/", message)
+        self.assertIn("MuJoCo", message)
+        self.assertNotIn("Reconnect", message)
+        state.update(following=False, connection="closed")
+        self.assertIn("Reconnect", self.duplicate(json.dumps(state))[1])
+        self.assertEqual(self.duplicate(json.dumps(state), "--demo")[0], 1)
+
+    def test_other_listener_is_not_a_panel(self):
+        for data in (b'{"mode":"tsf"}', b'not json', b'[]'):
+            status, message = self.duplicate(data)
+            self.assertEqual(status, 1)
+            self.assertNotIn("http://", message)
+
+
+class ShutdownTest(unittest.TestCase):
+    def stop(self, state, *replies):
+        client = MagicMock()
+        responses = []
+        for reply in replies:
+            response = MagicMock(status=200)
+            response.read.return_value = reply if isinstance(reply, bytes) else json.dumps(reply).encode()
+            responses.append(response)
+        client.getresponse.return_value.__enter__.side_effect = responses
+        with patch.object(servo_panel, "existing_panel", return_value=state) as lookup, \
+             patch.object(servo_panel, "HTTPConnection", return_value=client), \
+             patch.object(servo_panel.socket, "create_connection", side_effect=ConnectionRefusedError), \
+             patch.object(servo_panel, "ThreadingHTTPServer") as server, \
+             patch("sys.argv", ["servo_panel.py", "--port", "9123", "--stop"]), \
+             patch("sys.stdout", new_callable=StringIO), patch("sys.stderr", new_callable=StringIO):
+            if isinstance(state, Exception):
+                lookup.side_effect = state
+            status = servo_panel.main()
+            server.assert_not_called()
+            lookup.assert_called_once_with(9123, stopping=True)
+        return status, [call.args[1] for call in client.request.call_args_list]
+
+    page = b'<meta name="keystone-control" content="test_session-abc">'
+
+    def test_finish_trial_then_exit(self):
+        result = self.stop({"following": True}, self.page, {"active": False, "last": [205, 205]},
+                           {"connection": "closed"})
+        self.assertEqual(result, (0, ["/", "/api/tsf/stop", "/api/stop"]))
+        self.assertEqual(self.stop({"following": False}, self.page, {"connection": "closed"}),
+                         (0, ["/", "/api/stop"]))
+
+    def test_no_exit_without_confirmed_release(self):
+        self.assertEqual(self.stop({"following": True}, self.page, {"active": False, "last": [205, None]}),
+                         (1, ["/", "/api/tsf/stop"]))
+
+    def test_no_commands_if_unavailable_or_busy(self):
+        self.assertEqual(self.stop(ConnectionRefusedError()), (0, []))
+        self.assertEqual(self.stop(None), (1, []))
+        self.assertEqual(self.stop({"following": False}, b"<html>Other site</html>"), (1, ["/"]))
+        for field in ("resetting", "releasing", "calibrating_contact"):
+            self.assertEqual(self.stop({field: True}), (1, []))
 
 
 class FollowTest(unittest.TestCase):
