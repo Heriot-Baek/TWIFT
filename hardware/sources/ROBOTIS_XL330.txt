@@ -1,0 +1,25 @@
+﻿ROBOTIS DYNAMIXEL XL330 / TWIFT workspace CAD origin
+
+Bill of materials
+https://github.com/wuphilipp/gello_mechanical
+https://docs.google.com/document/d/1bdvqPiW4jI5PJm6aIFizhcTuyVJZGEIgqbJe92IoyaM/edit?usp=sharing
+GELLO Assembly Instructions, Bill of Materials (UR5)
+6 x XL330-M288-T on arm and 1 x XL330-M077-T on the trigger
+
+Manufacturer drawing
+https://emanual.robotis.com/docs/en/dxl/x/xl330-m077/
+https://emanual.robotis.com/docs/en/dxl/x/xl330-m288/
+https://www.robotis.com/service/download.php?no=1987
+Manufacturer-directed download URL
+https://www.dropbox.com/s/qlzmp8mlvzrxmzu/XL,XC-330.stp?dl=1
+s22_motorXL330.stp is the original STEP, DC15_A01_DUMMY_ASSY_IDLE_ASM, 791238 bytes.
+s22_motorXL330.stl is derived from all solids and shells, including the rear idle horn (21040 triangles).
+s22_motorXL330_noidler.stl excludes the rear idle horn, its hardware, and thread annotation shells (16112 triangles).
+Tessellation using occt-import-js 0.0.23 at 0.055 mm absolute linear deflection and angular deflection 0.4. Native STEP coordinates, millimeters. Multiple component shells, for assembly visualization.
+Horn axis +Z through (0,0), output face z=6.5. Case x=-10..10, y=-24.5..9.5, z=-19.5..3.5. Idle horn face z=-22.5 where present.
+No redistribution terms inferred for manufacturer CAD. GELLO project MIT license applies to GELLO repository sources.
+
+SHA-256
+5C447445CBC339BF704C7FFFDF6B58222A166E07F24CD1EA96215850A1781C95  s22_motorXL330.stl
+E2F7B060801A1D6A21F23BCA2554F29A402F7D73B8498CB201C9E6ADF3139EB6  s22_motorXL330.stp
+D4FFA7E6B9DC652396024265124790B9341905944CF717E9F6C77E2679287D42  s22_motorXL330_noidler.stl

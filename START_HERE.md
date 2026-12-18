@@ -2,7 +2,7 @@
 
 **A Tendon-Driven Wearable Interface for Fingertip Pressure Feedback in Robot Teleoperation**
 
-[Project](README.md) · [Engineering report](experiments/paper.md) · [Protocol](experiments/README.md) · [Overview figure](experiments/figures/recordings_overview.pdf) · [References](experiments/references.bib)
+[Project](README.md) · [CAD and printing](hardware/README.md) · [Engineering report](experiments/paper.md) · [Protocol](experiments/README.md) · [Overview figure](experiments/figures/recordings_overview.pdf) · [References](experiments/references.bib)
 
 ## What the evidence supports
 

@@ -1,0 +1,11 @@
+﻿TWIFT 24 · 25
+Heriot-Baek / TWIFT
+
+MuJoCo 관절 설정과 보정식, OMEN 화면에 사용한 파일
+
+https://github.com/Heriot-Baek/TWIFT/blob/d72de4c9a3170f3f7056b93406ba92490e455909/jenga.py
+https://github.com/Heriot-Baek/TWIFT/blob/d72de4c9a3170f3f7056b93406ba92490e455909/leader.py
+https://github.com/Heriot-Baek/TWIFT/blob/d72de4c9a3170f3f7056b93406ba92490e455909/config/leader.example.json
+https://github.com/Heriot-Baek/TWIFT/blob/d72de4c9a3170f3f7056b93406ba92490e455909/paper_cups.py
+https://github.com/Heriot-Baek/TWIFT/blob/d72de4c9a3170f3f7056b93406ba92490e455909/models/ur5e/ur5e.xml
+https://github.com/Heriot-Baek/TWIFT/blob/d72de4c9a3170f3f7056b93406ba92490e455909/docs/assets/wearable-control.png

@@ -65,4 +65,6 @@ For the original GELLO, verify the USB path in [the setup guide](../firmware/REA
 
 The UR5e and 2F-85 models come from [MuJoCo Menagerie at revision 526cc49](https://github.com/google-deepmind/mujoco_menagerie/tree/526cc497b73413ecd990200b926be9357c6e6b26). See the [UR5e license](../models/ur5e/LICENSE) and [2F-85 license](../models/2f85/LICENSE).
 
-The cover uses the geometry of the [scripted cup lift](../experiments/cup_pilot.py) at 30% closure and 5.49 seconds. The studio lighting and blue cup are specific to the illustration. The [force chart](../experiments/plot_lift.py) comes from a separate [GELLO-operated recording](../experiments/raw/20261217_225106_179970_mujoco/).
+The [light](assets/cover-light.png) and [dark](assets/cover-dark.png) cup illustrations use the geometry of the [scripted cup lift](../experiments/cup_pilot.py) at 30% closure and 5.49 seconds. The studio lighting and blue cup are specific to the illustrations. The [force chart](../experiments/plot_lift.py) comes from a separate [GELLO-operated recording](../experiments/raw/20261217_225106_179970_mujoco/).
+
+The [wearable cover and assembly animation](../hardware/README.md#model-credits) use the Fusion assembly. Its robot models have separate source records.

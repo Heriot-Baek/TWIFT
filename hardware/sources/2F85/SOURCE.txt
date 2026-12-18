@@ -1,0 +1,16 @@
+https://github.com/google-deepmind/mujoco_menagerie/tree/c78175e250ba36b0c131b8886bdce64eb77bb22a/robotiq_2f85
+
+Git blob SHA1
+6dc10a53bed97db0acd4a088b55eaf2defd6571d  robotiq_2f85/2f85.xml
+07d5897cf5f219e9f706df6eec5eaa67d6a6b95f  robotiq_2f85/CHANGELOG.md
+78c0f73570702ddd1fa0a7140d3bb7308ddd9774  robotiq_2f85/LICENSE
+45fa0f6068685edd3b6cf89bbfd48b926c2631c6  robotiq_2f85/README.md
+1b3bb6af165ee13361dec7b8346ba7f8b6c6b22d  robotiq_2f85/assets/base.stl
+69ace5fe7be5e9ae55b39111622959a931ab9b7f  robotiq_2f85/assets/base_mount.stl
+170b0dad58d839c2d2f7d1d8328df4413a76057d  robotiq_2f85/assets/coupler.stl
+57595939f486f75f55dc2ef49b8f805d56f78f58  robotiq_2f85/assets/driver.stl
+3cda9be71fb61d292b3c98848f0d820a11610422  robotiq_2f85/assets/follower.stl
+fa0ef62b3dea4dd2e0c55005beb744c8fafc0066  robotiq_2f85/assets/pad.stl
+9a0de4352fd9a9adbd48ee8768d78553b9a407f8  robotiq_2f85/assets/silicone_pad.stl
+d92de810c4039750286e788d065008090086b06e  robotiq_2f85/assets/spring_link.stl
+c8ba19db331943eae6f38fee9f6809057feee75f  robotiq_2f85/scene.xml

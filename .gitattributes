@@ -2,6 +2,8 @@
 *.pdf binary
 *.png binary
 *.stl binary
+*.f3d binary
+*.mp4 binary
 *.obj binary
 *.sh text eol=lf
 *.json text eol=lf

@@ -1,23 +1,32 @@
 <p align="center">
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/cover-dark.png">
-  <img alt="TWIFT — A Tendon-Driven Wearable Interface for Fingertip Pressure Feedback in Robot Teleoperation. A simulated Robotiq gripper lifts a paper cup." src="docs/assets/cover-light.png" width="100%">
-</picture>
+  <a href="hardware/README.md"><img src="docs/assets/twift-wearable.png" width="100%" alt="TWIFT. Two wrist servos pull tendons to press sensor pads against the thumb and forefinger of a mannequin hand."></a>
 </p>
 
 <p align="center">
+  <a href="hardware/README.md">CAD &amp; STL</a> ·
+  <a href="https://github.com/Heriot-Baek/TWIFT/raw/refs/heads/main/docs/assets/twift-assembly-and-lift.mp4">Animation ↓ 49.5 s</a> ·
+  <a href="https://github.com/Heriot-Baek/TWIFT/releases">Releases</a> ?
+  <a href="firmware/README.md">Firmware</a> ·
   <a href="docs/simulation.md">Simulation</a> ·
-  <a href="firmware/README.md">Wearable</a> ·
   <a href="experiments/README.md">Trials</a> ·
   <a href="experiments/paper.md">Report</a> ·
   <a href="START_HERE.md">Research guide</a>
 </p>
 
-**How gently can a robot lift a paper cup?** Too little grip and it slips. Too much and it buckles.
+**TWIFT turns a robot’s grip into pressure on two fingertips.** A servo at the wrist winds a tendon for each finger. As the tendon tightens, a hinged pad presses against the thumb or forefinger. Every **20 ms**, the controller reads both fingertip sensors and adjusts each pull independently.
 
-TWIFT translates a robot’s grip into pressure on two fingertips. Guide a virtual UR5e with GELLO, then choose where the force comes from. MuJoCo calculates contact as the gripper closes. A physical TSF-85 lets you press the pads yourself.
+In the bench experiments, the wearable sat on a mannequin hand. The operator either pressed two physical TSF-85 pads by hand or used GELLO to guide a simulated UR5e as it gripped a paper cup in MuJoCo.
 
-On a mannequin hand, two servos tension separate cables for the thumb and forefinger. Every **20 ms**, the controller reads both fingertip sensors and adjusts the pull.
+## From the wrist to the fingertips
+
+<p align="center">
+  <a href="docs/assets/finger-exploded.png"><img src="docs/assets/finger-exploded.png" width="38%" alt="Exploded view of the forefinger frame, rotating pressure pad and fasteners"></a>
+  <a href="docs/assets/tendon-path.png"><img src="docs/assets/tendon-path.png" width="59%" alt="Cutaway showing where the tendon enters the finger module and wraps around the wheel"></a>
+</p>
+
+The [hardware guide](hardware/README.md) pairs each printed part with its role in the assembly. The [Fusion model](hardware/cad/TWIFT_12_Studio_Assembly.f3d) shows both fingers, the wrist electronics and the cable routes.
+
+**[Download the assembly animation](https://github.com/Heriot-Baek/TWIFT/raw/refs/heads/main/docs/assets/twift-assembly-and-lift.mp4)** · MP4 · 1080p · 23.6 MB. The first 40 seconds show the wearable coming together. At 0:40 the camera pulls back to show GELLO and the UR5e lifting the cup. The trial results below come from separate recordings.
 
 ## At the controls
 
@@ -80,4 +89,4 @@ python3 firmware/servo_panel.py --stop
 ---
 
 **TWIFT** &nbsp; · &nbsp; ChungAng University &nbsp; · &nbsp; 2026<br>
-[Cover render and model credits](docs/simulation.md#model-credits)
+[Wearable CAD and render credits](hardware/README.md#model-credits) · [Simulation credits](docs/simulation.md#model-credits)
