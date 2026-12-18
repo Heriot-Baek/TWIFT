@@ -3,12 +3,52 @@
 import errno
 from io import StringIO
 import json
+from pathlib import Path
+import subprocess
+from tempfile import TemporaryDirectory
 import time
 import unittest
 from unittest.mock import MagicMock, patch
 
 from firmware import servo_panel
 from firmware.servo_panel import ServoSession, TSF_FORCE_PER_COUNT
+
+
+class SimulatorLauncherTest(unittest.TestCase):
+    def setUp(self):
+        scratch = TemporaryDirectory(dir=servo_panel.PROJECT)
+        self.addCleanup(scratch.cleanup)
+        self.root = Path(scratch.name)
+        docker = self.root / "docker"
+        docker.write_text('#!/bin/bash\nprintf "%s\\n" "$@"\n')
+        docker.chmod(0o700)
+
+    def launch(self, **env):
+        return subprocess.run(
+            [str(servo_panel.PROJECT / "run.sh"), "--force-stream", "--demo", "--headless", "--steps", "5"],
+            env={"PATH": f"{self.root}:/usr/bin:/bin", **env}, text=True, capture_output=True, timeout=5,
+        )
+
+    def test_reconnect_after_rename_and_current_panel(self):
+        for prefix in ("PREVIOUS", "TWIFT"):
+            directory = self.root / (prefix.lower() + "-mujoco-test")
+            directory.mkdir()
+            (directory / "mode").write_text("active\n")
+            result = self.launch(**{prefix + "_MUJOCO_CONTROL_DIR": str(directory),
+                                    prefix + "_MUJOCO_TASK": "jenga"})
+            self.assertEqual(result.returncode, 0, result.stderr)
+            args = result.stdout.splitlines()
+            self.assertIn(f"type=bind,source={directory},target=/run/twift,readonly", args)
+            self.assertEqual(args[args.index("--mode-file") + 1], "/run/twift/mode")
+            self.assertEqual(args[args.index("--task") + 1], "jenga")
+
+    def test_standalone_stream_and_missing_control_file(self):
+        result = self.launch()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn("--mode-file", result.stdout)
+        missing = self.launch(TWIFT_MUJOCO_CONTROL_DIR=str(self.root))
+        self.assertNotEqual(missing.returncode, 0)
+        self.assertIn("control file", missing.stderr)
 
 
 class StartupTest(unittest.TestCase):

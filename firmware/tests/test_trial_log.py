@@ -239,8 +239,11 @@ class TrialIntegrationTest(unittest.TestCase):
                 simulator = self.attach_simulator(session, root, replies) if replies else nullcontext()
                 with simulator, patch.object(servo_panel, "MUJOCO_RESET_TIMEOUT", 0.05), \
                         patch.object(servo_panel, "TrialLog") as log:
-                    with self.assertRaises(RuntimeError):
+                    with self.assertRaises(RuntimeError) as failure:
                         session.start_follow({0: (0, 1, 4.74), 1: (1, 1, 13.75)})
+                    if scenario == "unmanaged sample":
+                        self.assertEqual(str(failure.exception), servo_panel.MUJOCO_UNMANAGED)
+                        self.assertFalse(session.device_status()["mujoco"]["stream"])
                 log.assert_not_called()
                 self.assertIsNone(session.trial)
                 self.assertIsNone(session.follow_stop)

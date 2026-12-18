@@ -22,7 +22,29 @@ done
 
 docker_args=(--pull=never --rm --network none --name gello-jenga)
 control_dir=${TWIFT_MUJOCO_CONTROL_DIR:-}
+task=${TWIFT_MUJOCO_TASK:-cups}
+# A panel that was already running during a rename still exports its old
+# prefix on Reconnect. Only use its own temporary mode directory.
+if [[ $force_stream == true && -z $control_dir ]]; then
+    while IFS= read -r key; do
+        [[ $key =~ ^([A-Z][A-Z0-9_]*)_MUJOCO_CONTROL_DIR$ ]] || continue
+        prefix=${BASH_REMATCH[1]}
+        candidate=${!key}
+        [[ $candidate == /* && ${candidate##*/} == "${prefix,,}-mujoco-"* ]] || continue
+        if [[ -n $control_dir ]]; then
+            echo 'Multiple MuJoCo control directories found. Restart the panel.' >&2
+            exit 1
+        fi
+        control_dir=$candidate
+        task_key=${prefix}_MUJOCO_TASK
+        task=${!task_key:-$task}
+    done < <(compgen -e)
+fi
 if [[ -n "$control_dir" ]]; then
+    if [[ ! -O $control_dir || ! -f $control_dir/mode || ! -r $control_dir/mode ]]; then
+        echo 'MuJoCo control file is missing or unreadable. Restart the panel.' >&2
+        exit 1
+    fi
     docker_args+=(--mount "type=bind,source=$control_dir,target=/run/twift,readonly")
     set -- "$@" --mode-file /run/twift/mode
 fi
@@ -65,7 +87,7 @@ if [[ "$force_stream" == false ]]; then
 fi
 
 # The panel owns this process and uses SIGTERM to close the simulator.
-docker run "${docker_args[@]}" "$image" --task "${TWIFT_MUJOCO_TASK:-cups}" "$@" &
+docker run "${docker_args[@]}" "$image" --task "$task" "$@" &
 docker_pid=$!
 trap 'kill -TERM "$docker_pid" 2>/dev/null || true' INT TERM
 status=0

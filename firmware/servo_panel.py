@@ -48,6 +48,8 @@ UNO_LINK = Path("/dev/serial/by-id/usb-Arduino__www.arduino.cc__0043_75834353430
 TSF_LINK = Path("/dev/serial/by-id/usb-Robotiq_Robotiq_Tactile_Sensor_040102101D050474-if00")
 SAMPLE_STALE = 0.45
 MUJOCO_RESET_TIMEOUT = 2.0
+MUJOCO_STARTING = "Starting MuJoCo…"
+MUJOCO_UNMANAGED = "MuJoCo started without a reset channel. Restart the control panel."
 FOLLOW_KEEPALIVE = 0.10
 FORCE_HISTORY_SIZE = 768
 TSF_ZERO_SECONDS = 1.2
@@ -199,7 +201,7 @@ class ServoSession:
 
     def connect_mujoco(self):
         with self.changed:
-            self.mujoco_message = "Starting MuJoCo…"
+            self.mujoco_message = MUJOCO_STARTING
             self.mujoco_active = None
         try:
             if self.mujoco_control is None:
@@ -236,15 +238,20 @@ class ServoSession:
         process = self.mujoco_process
         if process is None or process.poll() is not None or self.mujoco_control is None:
             raise RuntimeError("MuJoCo is unavailable. Select Reconnect.")
+        if self.mujoco_message == MUJOCO_UNMANAGED:
+            raise RuntimeError(MUJOCO_UNMANAGED)
         token = secrets.token_hex(8)
         self.mujoco_reset_ack = None
         self.request_mujoco(True, token)
         self.changed.wait_for(
             lambda: (self.mujoco_reset_ack == token and self.scene[0] is not None)
+            or self.mujoco_message == MUJOCO_UNMANAGED
             or self.mujoco_process is not process or process.poll() is not None
             or not self.ready or self.closed,
             timeout=MUJOCO_RESET_TIMEOUT,
         )
+        if self.mujoco_message == MUJOCO_UNMANAGED:
+            raise RuntimeError(MUJOCO_UNMANAGED)
         if (self.mujoco_reset_ack != token or self.scene[2] != "running"
                 or process.poll() is not None or self.mujoco_active is not True):
             raise RuntimeError("MuJoCo reset was not confirmed. Select Reconnect and try again.")
@@ -259,7 +266,8 @@ class ServoSession:
                             return
                         if status[1] in ("active", "paused"):
                             self.mujoco_active = status[1] == "active"
-                            self.mujoco_message = ""
+                            # The first managed force frame confirms that the mode file was read.
+                            self.mujoco_message = MUJOCO_STARTING if self.mujoco_active and self.mode == "mujoco" else ""
                         elif status[1] == "reset" and len(status) == 3:
                             # The next FORCE line belongs to the restored scene.
                             self.mujoco_reset_ack = status[2]
@@ -280,17 +288,27 @@ class ServoSession:
                 try:
                     fields = line.strip().split(",")
                     left, right = map(float, fields[1:3])
-                    scene = (None, None, "")
-                    if len(fields) == 6:
-                        sim_time = float(fields[3])
-                        height = float(fields[4]) if fields[4] else None
-                        if not math.isfinite(sim_time) or (height is not None and not math.isfinite(height)):
-                            continue
-                        if fields[5] not in ("running", "lifted", "crushed", "dropped", "extracted"):
-                            continue
-                        scene = (sim_time, height, fields[5])
-                    elif len(fields) != 3:
+                    if len(fields) == 3:
+                        # Standalone streams cannot acknowledge a trial reset.
+                        with self.changed:
+                            if self.mujoco_process is not process:
+                                return
+                            if self.mujoco_message != MUJOCO_UNMANAGED:
+                                self.mujoco_active = None
+                                self.mujoco_message = MUJOCO_UNMANAGED
+                                for history in self.mujoco_history:
+                                    history.clear()
+                                self.changed.notify_all()
                         continue
+                    if len(fields) != 6:
+                        continue
+                    sim_time = float(fields[3])
+                    height = float(fields[4]) if fields[4] else None
+                    if not math.isfinite(sim_time) or (height is not None and not math.isfinite(height)):
+                        continue
+                    if fields[5] not in ("running", "lifted", "crushed", "dropped", "extracted"):
+                        continue
+                    scene = (sim_time, height, fields[5])
                 except ValueError:
                     continue
                 if not all(math.isfinite(force) and force >= 0 for force in (left, right)):
@@ -505,7 +523,7 @@ class ServoSession:
                     self.connect_tsf(self.tsf_link)
                 with self.changed:
                     if self.mode == "mujoco":
-                        self.changed.wait_for(lambda: self.mujoco_message != "Starting MuJoCo…", timeout=3)
+                        self.changed.wait_for(lambda: self.mujoco_message != MUJOCO_STARTING, timeout=3)
                     elif not self.demo:
                         self.changed.wait_for(
                             lambda: self.tsf_message != TSF_CONNECTING
