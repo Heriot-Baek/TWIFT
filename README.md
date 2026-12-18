@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="hardware/README.md"><img src="docs/assets/twift-cover.png" width="100%" alt="TWIFT. Two wrist servos pull tendons to press sensor pads against the thumb and forefinger of a mannequin hand."></a>
+  <a href="hardware/README.md"><img src="docs/assets/twift-cover.png" width="100%" alt="TWIFT — A Tendon-Driven Wearable Interface for Fingertip Pressure Feedback in Robot Teleoperation"></a>
 </p>
 
 https://github.com/user-attachments/assets/ce4feace-2ea6-45a4-b7ad-884b0d8743b9
