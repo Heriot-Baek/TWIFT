@@ -66,7 +66,7 @@ The joint table records one setup. Use the [calibration instructions](../docs/si
 
 ## Model credits
 
-The cover and hardware illustrations use the TWIFT Fusion assemblies. The display hand is adapted from *Jewelry + key organizer hand with tray*. The display base, wearable modules and routing reflect the TWIFT prototype.
+The cover is an AI-assisted edit of the [original TWIFT Fusion render](../docs/assets/twift-wearable.png). Use the [wearable assembly](cad/TWIFT_12_Studio_Assembly.f3d) for mechanical details. The display hand is adapted from *Jewelry + key organizer hand with tray*. The display base, wearable modules and routing reflect the TWIFT prototype.
 
 | Model in the system scene | Source records |
 | --- | --- |

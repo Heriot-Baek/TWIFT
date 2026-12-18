@@ -1,11 +1,13 @@
 <p align="center">
-  <a href="hardware/README.md"><img src="docs/assets/twift-wearable.png" width="100%" alt="TWIFT. Two wrist servos pull tendons to press sensor pads against the thumb and forefinger of a mannequin hand."></a>
+  <a href="hardware/README.md"><img src="docs/assets/twift-cover.png" width="100%" alt="TWIFT. Two wrist servos pull tendons to press sensor pads against the thumb and forefinger of a mannequin hand."></a>
 </p>
 
+https://github.com/user-attachments/assets/ce4feace-2ea6-45a4-b7ad-884b0d8743b9
+
 <p align="center">
+  <a href="https://github.com/Heriot-Baek/TWIFT/releases/download/hardware-v2/TWIFT_27_Assembly_and_Teleoperation_4K60.mp4">Download 4K MP4</a> ·
   <a href="hardware/README.md">CAD &amp; STL</a> ·
-  <a href="https://github.com/Heriot-Baek/TWIFT/raw/refs/heads/main/docs/assets/twift-assembly-and-lift.mp4">Animation ↓ 49.5 s</a> ·
-  <a href="https://github.com/Heriot-Baek/TWIFT/releases">Releases</a> ?
+  <a href="https://github.com/Heriot-Baek/TWIFT/releases">Releases</a> ·
   <a href="firmware/README.md">Firmware</a> ·
   <a href="docs/simulation.md">Simulation</a> ·
   <a href="experiments/README.md">Trials</a> ·
@@ -26,7 +28,7 @@ In the bench experiments, the wearable sat on a mannequin hand. The operator eit
 
 The [hardware guide](hardware/README.md) pairs each printed part with its role in the assembly. The [Fusion model](hardware/cad/TWIFT_12_Studio_Assembly.f3d) shows both fingers, the wrist electronics and the cable routes.
 
-**[Download the assembly animation](https://github.com/Heriot-Baek/TWIFT/raw/refs/heads/main/docs/assets/twift-assembly-and-lift.mp4)** · MP4 · 1080p · 23.6 MB. The first 40 seconds show the wearable coming together. At 0:40 the camera pulls back to show GELLO and the UR5e lifting the cup. The trial results below come from separate recordings.
+At **0:40** in the animation above, the camera pulls back from the assembled wearable to show GELLO and the UR5e lifting the cup. The trial results below come from separate recordings.
 
 ## At the controls
 
