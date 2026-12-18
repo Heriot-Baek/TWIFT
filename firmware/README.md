@@ -58,7 +58,7 @@ If restoration fails, close the panel and disconnect servo power. Keep the Uno o
 - Connect the separate 5 V servo supply to the driver's **V+** and **GND** terminals. The two supplies share ground. Keep their positive rails separate.
 - Connect each force-sensitive resistor (FSR) between its analog input and ground. The Uno enables internal pull-ups. After switching inputs, it discards the first conversion and records `1023 - analogRead(pin)` so the logged value rises with load.
 
-The December 15 mounted tests used the opposite finger labels in the local `firmware/logs/pressure-*.csv` files. The table follows the **pin numbers** from those tests. The observed maxima set software limits on the requested force. They do not establish sensor capacity or permissible loads for a person.
+The [December 15 setup captures](../experiments/calibration/README.md) used the opposite finger labels in the CSV headers. The table follows the **pin numbers** from those tests. The observed maxima set software limits on the requested force. They do not establish sensor capacity or permissible loads for a person.
 
 ## Calibration and control
 

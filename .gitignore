@@ -19,3 +19,4 @@ config/leader.json
 *.p12
 *.pfx
 .DS_Store
+/TWIFT-GPT-*.zip

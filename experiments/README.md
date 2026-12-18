@@ -2,9 +2,9 @@
 
 # Force tracking experiments
 
-One trial runs from **Start Control** to **Stop Control**. The Uno records both fingers every 20 ms. The TSF-85 task tests how each finger responds to a known sequence of manual presses. The MuJoCo task tests force tracking during a GELLO-operated cup lift.
+One trial runs from **Start Control** to **Stop Control**. The Uno records both fingers every 20 ms. The TSF-85 task measures each finger’s response to manual pad presses. The MuJoCo task tests force tracking during a GELLO-operated cup lift.
 
-**Current dataset** · The [six recordings](raw/) from 17 December 2026 include three attempts per mode. Four passed the technical checks. Two contain out-of-range sensor readings and remain available for [diagnosis](diagnostics/session_qc.csv). The planned study of 10 trials per mode is still pending.
+**Archived dataset** · The [raw archive](raw/) contains 39 recordings from 17–18 December 2026. Ten of 22 MuJoCo attempts and ten of 17 TSF-85 attempts passed the technical checks. This exploratory set includes four accepted pilot runs from 17 December. The [timing audit](results/recording_audit.csv) and [report](paper.md#recorded-trials) describe departures from the protocol below. See the [research guide](../START_HERE.md) before drafting a manuscript.
 
 ## Inspect the recordings
 
@@ -12,6 +12,8 @@ From the project root, rebuild the tables and tracking figures with Python 3.10+
 
 ```bash
 python3 -B experiments/analyze.py
+python3 -B experiments/audit_recordings.py
+python3 -B experiments/plot_recordings.py
 ```
 
 The default selection covers every trial directory in `experiments/raw/`. Use `--first` and `--last` with full directory names to select an inclusive range in lexicographic order. For example, this selects the last two recordings from 17 December.
@@ -22,7 +24,7 @@ python3 -B experiments/analyze.py --no-figures \
   --last 20261217_225106_179970_mujoco
 ```
 
-Each run rewrites the three result tables. Run the default command again to restore the full selection. `--no-figures` skips plotting. The analyzer leaves raw data and previously generated plots in place.
+Each analyzer run rewrites the three primary tables. After a subset analysis, rerun all three commands above to restore the complete results. The audit requires the full archive. `--no-figures` skips plotting. The analyzer leaves raw data and previously generated plots in place.
 
 | Output | What to read |
 | --- | --- |
@@ -30,10 +32,16 @@ Each run rewrites the three result tables. Run the default command again to rest
 | [per_trial.csv](results/per_trial.csv) | One row per accepted attempt and finger, with tracking errors, delays, detection counts and saturation |
 | [summary.csv](results/summary.csv) | Counts, means and sample standard deviations grouped by mode, task, divisor, ADC conversion, firmware hash and finger |
 | [Tracking plots](figures/) | `tracking_<ID>.png` and `.pdf` compare each effective target with the signed wearable estimate when at least one finger can be scored |
-| [Diagnostics](diagnostics/) | Raw sensor checks for the two excluded recordings |
+| [Recording audit](results/recording_audit.csv) | Frame counts, time limits, channel-specific ADC issues, peak readings, terminal times and raw file SHA-256 hashes for all attempts |
+| [Cup windows](results/cup_windows.csv) | Secondary comparisons of full-run tracking, the first 30 seconds and the period strictly before terminal status |
+| [TSF phases](results/tsf_phases.csv) | Observed source forces within the seven intended cue windows, aligned to the first logged Uno sample |
+| [Diagnostics](diagnostics/) | Two examples of excluded recordings from 17 December |
+| [Overview](figures/recordings_overview.pdf) | Inclusion counts, cup outcomes and individual tracking errors |
 | [Benchmarks](benchmarks/) | Idle stream captures, synthetic model comparisons and scripted simulation runs |
 
 ## Collect a trial series
+
+This is the intended procedure. The archived recordings vary in length and input sequence. Technical acceptance is independent of adherence to these instructions.
 
 Use one operator and one mannequin. Keep the wearable mount, cable tension, sensor positions, servo supply and feedback divisor fixed. Complete practice runs before the first study ID. Rest for one minute after each block of five trials. Between attempts, check that both fingers return close to zero.
 
@@ -133,6 +141,6 @@ The saved analysis used NumPy 2.2.6 and Matplotlib 3.10.5. The model comparison 
 | `python3 -B experiments/plot_lift.py` | Render the light and dark README charts for the December 17 cup lift |
 | `python3 -B experiments/system_figure.py` | Redraw the signal path |
 | `python3 -B experiments/plot_stream.py` | Plot the archived idle stream captures |
-| `python3 -B experiments/diagnostics/session_qc.py` | Rebuild the diagnostic tables and figure for the two excluded recordings |
+| `python3 -B experiments/diagnostics/session_qc.py` | Rebuild the diagnostic tables and figure for two excluded pilot recordings |
 
 For a **live idle check**, connect the panel, select one source and leave calibration and control off for at least 12 s. In another terminal run `python3 -B experiments/preflight.py`. It reads the panel without commanding the motors and writes a new `benchmarks/check_<timestamp>_<mode>/` directory. The Uno reports at about 12.5 Hz when idle and 50 Hz under control. Before TSF calibration, use `input_preview_n` only to check stream timing.
